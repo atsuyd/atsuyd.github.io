@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>ダッシュボード</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="ダッシュボード">
+<meta name="theme-color" content="#0a1030">
+<style>
+:root{
+  --font:-apple-system,BlinkMacSystemFont,"SF Pro Display","SF Pro Text","Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic UI","Noto Sans JP",system-ui,sans-serif;
+  --text:#fff;
+  --text-2:rgba(255,255,255,.74);
+  --text-3:rgba(255,255,255,.5);
+  --accent:#0a84ff;
+  --warm:#ff9f0a;
+  --rain:#8fdcff;
+  --line:rgba(255,255,255,.16);
+  --radius:36px;
+  --ease:cubic-bezier(.2,.8,.2,1);
+}
+body[data-tone="day"]  {--a:#3d8bff;--b:#7fd0ff;--c:#ffc27a;--base:#1b4a96}
+body[data-tone="dusk"] {--a:#ff6f8e;--b:#a66bff;--c:#ffb36b;--base:#3a2a6c}
+body[data-tone="night"]{--a:#3a4fd6;--b:#7a4dd6;--c:#2a9fb8;--base:#0a1030}
+
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none}
+body{
+  font-family:var(--font);color:var(--text);
+  -webkit-font-smoothing:antialiased;
+  -webkit-user-select:none;user-select:none;
+  touch-action:manipulation;
+  background:var(--base);
+}
+input{-webkit-user-select:text;user-select:text}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:3px solid rgba(255,255,255,.85);outline-offset:2px}
+
+/* 壁紙 */
+.wallpaper{
+  position:fixed;inset:-12%;z-index:0;
+  background:
+    radial-gradient(55vmax 55vmax at 14% 20%,var(--a),transparent 62%),
+    radial-gradient(48vmax 48vmax at 88% 12%,var(--b),transparent 62%),
+    radial-gradient(60vmax 60vmax at 72% 96%,var(--c),transparent 62%),
+    var(--base);
+  animation:drift 70s ease-in-out infinite alternate;
+}
+@keyframes drift{from{transform:translate3d(-2%,-1%,0) scale(1.02)}to{transform:translate3d(2%,2%,0) scale(1.1)}}
+
+/* レイアウト(1画面・スクロールなし) */
+.stage{
+  position:relative;z-index:1;
+  height:100vh;height:100dvh;
+  padding:max(18px,env(safe-area-inset-top)) max(18px,env(safe-area-inset-right)) max(18px,env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left));
+  display:grid;gap:18px;
+  grid-template-columns:1.12fr 1fr;
+  grid-template-rows:minmax(0,1fr) minmax(0,1.08fr);
+  grid-template-areas:"clock todo" "weather todo";
+}
+@media (orientation:portrait){
+  .stage{
+    grid-template-columns:minmax(0,1fr);
+    grid-template-rows:minmax(0,.8fr) minmax(0,1fr) minmax(0,1.25fr);
+    grid-template-areas:"clock" "weather" "todo";
+  }
+}
+
+/* リキッドグラス */
+.card{
+  position:relative;container:card/size;
+  min-width:0;min-height:0;overflow:hidden;
+  padding:clamp(16px,2.4vmin,28px);
+  display:flex;flex-direction:column;
+  border-radius:var(--radius);
+  background:linear-gradient(150deg,rgba(255,255,255,.27),rgba(255,255,255,.07) 58%,rgba(255,255,255,.15));
+  -webkit-backdrop-filter:blur(30px) saturate(1.8) brightness(1.06);
+  backdrop-filter:blur(30px) saturate(1.8) brightness(1.06);
+  box-shadow:
+    inset 0 1px 1px rgba(255,255,255,.7),
+    inset 0 -1px 1px rgba(255,255,255,.14),
+    inset 0 0 26px rgba(255,255,255,.08),
+    0 0 0 .5px rgba(255,255,255,.28),
+    0 22px 48px rgba(0,12,48,.3);
+  transition:transform .4s var(--ease);
+}
+.card::before{
+  content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+  background:radial-gradient(120% 60% at 18% -8%,rgba(255,255,255,.38),transparent 55%);
+}
+.card>*{position:relative}
+.clock,.card.pressable{cursor:pointer}
+.clock:active{transform:scale(.985)}
+
+/* 時計 */
+.clock{grid-area:clock;justify-content:space-between;align-items:flex-start}
+.date{font-size:clamp(1.05rem,7cqh,1.7rem);font-weight:600;color:var(--text-2);letter-spacing:.01em}
+.digital{display:flex;align-items:baseline;gap:.35em;line-height:1}
+.hm{font-size:min(30cqw,48cqh);font-weight:200;letter-spacing:-.045em;font-variant-numeric:tabular-nums}
+.ss{font-size:min(9cqw,14cqh);font-weight:300;color:var(--text-3);font-variant-numeric:tabular-nums}
+.analog{display:none;position:absolute;top:50%;left:50%;height:calc(100cqh - 24px);max-height:100%;aspect-ratio:1;transform:translate(-50%,-50%)}
+.analog svg{width:100%;height:100%;display:block}
+.clock[data-mode="analog"] .digital{visibility:hidden}
+.clock[data-mode="analog"] .analog{display:block}
+
+/* 天気 */
+.weather{grid-area:weather;gap:clamp(8px,2cqh,14px)}
+.w-top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex:none}
+.loc{
+  display:inline-flex;align-items:center;gap:6px;min-height:40px;max-width:60%;
+  padding:0 14px 0 10px;border:0;border-radius:999px;
+  background:rgba(255,255,255,.14);font-size:1rem;font-weight:600;
+}
+.loc svg{flex:none;width:16px;height:16px}
+.loc span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.seg{display:inline-flex;padding:3px;border-radius:999px;background:rgba(255,255,255,.14)}
+.seg button{border:0;background:none;color:var(--text-2);min-height:34px;padding:0 16px;border-radius:999px;font-size:.88rem;font-weight:500;transition:background .25s var(--ease),color .25s}
+.seg button[aria-selected="true"]{background:rgba(255,255,255,.3);color:#fff;box-shadow:0 1px 3px rgba(0,0,0,.22),inset 0 1px 0 rgba(255,255,255,.45)}
+.w-now{flex:1;min-height:0;display:flex;align-items:center;gap:clamp(14px,4cqw,32px)}
+.w-temp{font-size:min(24cqw,38cqh);font-weight:200;letter-spacing:-.05em;line-height:1;font-variant-numeric:tabular-nums}
+.w-side{display:flex;flex-direction:column;gap:4px;min-width:0}
+.w-desc{font-size:clamp(1.1rem,7cqh,1.6rem);font-weight:600;display:flex;align-items:center;gap:8px}
+.w-ico{font-size:1.25em;line-height:1}
+.w-sub{font-size:.98rem;color:var(--text-2);font-variant-numeric:tabular-nums}
+.strip{
+  flex:none;display:flex;gap:2px;padding:10px 6px;border-radius:26px;
+  background:rgba(255,255,255,.12);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.3),inset 0 0 0 .5px rgba(255,255,255,.18);
+}
+.it{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:3px}
+.it .t{font-size:.82rem;color:var(--text-2);font-weight:500}
+.it:first-child .t{color:#fff;font-weight:700}
+.it .e{font-size:clamp(1.4rem,9cqh,2.1rem);line-height:1.15}
+.it .v{font-size:1.05rem;font-weight:600;font-variant-numeric:tabular-nums}
+.it .n{font-size:.9rem;color:var(--text-3);font-variant-numeric:tabular-nums}
+.it .p{font-size:.76rem;color:var(--rain);min-height:1em;font-variant-numeric:tabular-nums}
+.w-msg{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;color:var(--text-2);text-align:center}
+.pill{border:0;min-height:40px;padding:0 20px;border-radius:999px;background:rgba(255,255,255,.22);font-size:.95rem;font-weight:600;box-shadow:inset 0 1px 0 rgba(255,255,255,.4)}
+.pill:active{transform:scale(.96)}
+.pill.primary{background:var(--accent)}
+@container card (max-height:330px){
+  .w-feel,.it .p{display:none}
+}
+
+/* 場所の変更シート */
+.sheet{
+  position:absolute;inset:0;z-index:5;padding:clamp(16px,2.4vmin,28px);
+  display:flex;flex-direction:column;justify-content:center;gap:12px;
+  background:rgba(10,16,48,.45);
+  -webkit-backdrop-filter:blur(24px);backdrop-filter:blur(24px);
+}
+.sheet[hidden]{display:none}
+.sheet form{display:flex;gap:10px}
+.sheet input{
+  flex:1;min-width:0;height:48px;padding:0 18px;border:0;border-radius:999px;
+  background:rgba(255,255,255,.18);color:#fff;font:inherit;font-size:17px;
+  box-shadow:inset 0 1px 2px rgba(0,0,0,.2);
+}
+.sheet input::placeholder{color:var(--text-3)}
+.sheet .row{display:flex;gap:10px;flex-wrap:wrap}
+.sheet p{margin:0;min-height:1.3em;font-size:.92rem;color:var(--text-2)}
+
+/* ToDo */
+.todo{grid-area:todo;gap:12px}
+.td-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex:none}
+.td-head h2{margin:0;font-size:clamp(1.6rem,5cqmin,2.3rem);font-weight:700;letter-spacing:-.02em}
+.count{font-size:.98rem;color:var(--text-2);font-variant-numeric:tabular-nums}
+.list{flex:1;min-height:0;margin:0;padding:0;list-style:none;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none}
+.list::-webkit-scrollbar{display:none}
+.list li{display:flex;align-items:center;gap:12px;min-height:56px;padding:6px 2px;border-bottom:1px solid var(--line);animation:in .35s var(--ease)}
+.list li:last-child{border-bottom:0}
+@keyframes in{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+.chk{
+  flex:none;width:30px;height:30px;padding:0;border-radius:50%;
+  border:2px solid rgba(255,255,255,.6);background:transparent;
+  display:grid;place-items:center;transition:background .25s var(--ease),border-color .25s,transform .25s var(--ease);
+}
+.chk svg{width:16px;height:16px;opacity:0;transform:scale(.4);transition:opacity .2s,transform .3s var(--ease)}
+.chk:active{transform:scale(.88)}
+li.done .chk{background:var(--accent);border-color:var(--accent)}
+li.done .chk svg{opacity:1;transform:none}
+.txt{flex:1;min-width:0;font-size:1.12rem;line-height:1.35;overflow-wrap:anywhere;transition:color .25s}
+li.done .txt{color:var(--text-3);text-decoration:line-through;text-decoration-color:rgba(255,255,255,.4)}
+.del{flex:none;width:36px;height:36px;border:0;border-radius:50%;background:rgba(255,255,255,.1);color:var(--text-2);display:grid;place-items:center;padding:0}
+.del svg{width:14px;height:14px}
+.del:active{background:rgba(255,69,58,.5);color:#fff}
+.empty{margin:auto;text-align:center;color:var(--text-2);line-height:1.6;padding:12px}
+.td-foot{flex:none;display:flex;flex-direction:column;gap:10px}
+.add{display:flex;gap:10px}
+.add input{
+  flex:1;min-width:0;height:52px;padding:0 20px;border:0;border-radius:999px;
+  background:rgba(255,255,255,.16);color:#fff;font:inherit;font-size:17px;
+  box-shadow:inset 0 1px 2px rgba(0,0,0,.18),inset 0 0 0 .5px rgba(255,255,255,.2);
+}
+.add input::placeholder{color:var(--text-3)}
+.add button{flex:none;width:52px;height:52px;padding:0;border:0;border-radius:50%;background:var(--accent);display:grid;place-items:center;box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 6px 16px rgba(10,132,255,.4)}
+.add button:active{transform:scale(.92)}
+.add svg{width:22px;height:22px}
+.clear{align-self:flex-start;border:0;background:none;color:var(--text-2);min-height:36px;padding:0 6px;font-size:.95rem;font-weight:500}
+.clear[hidden]{display:none}
+
+@media (prefers-reduced-motion:reduce){
+  .wallpaper{animation:none}
+  .list li{animation:none}
+  *{transition-duration:.01ms!important}
+}
+</style>
+</head>
+<body data-tone="night">
+<div class="wallpaper" aria-hidden="true"></div>
+
+<main class="stage">
+
+  <!-- 時計 -->
+  <section class="card clock" id="clock" data-mode="digital" role="button" tabindex="0" aria-label="時計。タップで数字とアナログを切り替え">
+    <div class="date" id="date"></div>
+    <div class="digital"><span class="hm" id="hm">--:--</span><span class="ss" id="ss">--</span></div>
+    <div class="analog"><svg id="analog" viewBox="0 0 200 200" aria-hidden="true">
+      <circle cx="100" cy="100" r="97" fill="rgba(255,255,255,.07)" stroke="rgba(255,255,255,.35)" stroke-width="1"/>
+      <g id="ticks"></g>
+      <line id="hh" x1="100" y1="104" x2="100" y2="58" stroke="#fff" stroke-width="6" stroke-linecap="round"/>
+      <line id="mh" x1="100" y1="106" x2="100" y2="32" stroke="#fff" stroke-width="4" stroke-linecap="round"/>
+      <line id="sh" x1="100" y1="116" x2="100" y2="22" stroke="#ff9f0a" stroke-width="2" stroke-linecap="round"/>
+      <circle cx="100" cy="100" r="5" fill="#ff9f0a"/>
+    </svg></div>
+  </section>
+
+  <!-- 天気 -->
+  <section class="card weather" id="weather" aria-label="天気">
+    <div class="w-top">
+      <button class="loc" id="locBtn" type="button" aria-label="場所を変更">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.1-7-11.5A7 7 0 0 1 19 9.5C19 14.9 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>
+        <span id="locName">帯広</span>
+      </button>
+      <div class="seg" role="tablist" aria-label="表示の切り替え">
+        <button type="button" role="tab" id="tabH" aria-selected="true">時間</button>
+        <button type="button" role="tab" id="tabD" aria-selected="false">週間</button>
+      </div>
+    </div>
+    <div id="wBody" style="display:contents"></div>
+
+    <div class="sheet" id="sheet" hidden>
+      <form id="locForm">
+        <input id="locInput" type="search" placeholder="都市名で検索(例: 札幌)" enterkeyhint="search" autocomplete="off" aria-label="都市名">
+        <button class="pill primary" type="submit">検索</button>
+      </form>
+      <div class="row">
+        <button class="pill" id="geoBtn" type="button">現在地を使う</button>
+        <button class="pill" id="sheetClose" type="button">閉じる</button>
+      </div>
+      <p id="locMsg" role="status"></p>
+    </div>
+  </section>
+
+  <!-- ToDo -->
+  <section class="card todo" aria-label="ToDo">
+    <div class="td-head"><h2>ToDo</h2><span class="count" id="count"></span></div>
+    <ul class="list" id="list"></ul>
+    <div class="td-foot">
+      <button class="clear" id="clearDone" type="button" hidden>完了済みを削除</button>
+      <form class="add" id="addForm">
+        <input id="addInput" type="text" placeholder="新しいタスク" enterkeyhint="done" autocomplete="off" aria-label="新しいタスク">
+        <button type="submit" aria-label="追加"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+      </form>
+    </div>
+  </section>
+
+</main>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const pad = n => String(n).padStart(2, '0');
+  const store = {
+    get(k, d){ try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+    set(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
+  };
+
+  /* ---------- 時計 ---------- */
+  const WD = ['日','月','火','水','木','金','土'];
+  let mode = store.get('dash.clockMode', 'digital');
+  $('clock').dataset.mode = mode;
+  const toggleClock = () => {
+    mode = mode === 'digital' ? 'analog' : 'digital';
+    $('clock').dataset.mode = mode;
+    store.set('dash.clockMode', mode);
+  };
+  $('clock').addEventListener('click', toggleClock);
+  $('clock').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleClock(); } });
+
+  const NS = 'http://www.w3.org/2000/svg';
+  const ticks = $('ticks');
+  for (let i = 0; i < 60; i++) {
+    const major = i % 5 === 0;
+    const l = document.createElementNS(NS, 'line');
+    l.setAttribute('x1', 100); l.setAttribute('x2', 100);
+    l.setAttribute('y1', 8); l.setAttribute('y2', major ? 18 : 13);
+    l.setAttribute('stroke', major ? 'rgba(255,255,255,.9)' : 'rgba(255,255,255,.4)');
+    l.setAttribute('stroke-width', major ? 2.2 : 1);
+    l.setAttribute('stroke-linecap', 'round');
+    l.setAttribute('transform', `rotate(${i * 6} 100 100)`);
+    ticks.appendChild(l);
+  }
+  const rot = (id, deg) => $(id).setAttribute('transform', `rotate(${deg} 100 100)`);
+
+  function tick(){
+    const d = new Date();
+    const h = d.getHours(), m = d.getMinutes(), s = d.getSeconds();
+    $('hm').textContent = pad(h) + ':' + pad(m);
+    $('ss').textContent = pad(s);
+    $('date').textContent = `${d.getMonth() + 1}月${d.getDate()}日 ${WD[d.getDay()]}曜日`;
+    rot('hh', (h % 12) * 30 + m * .5);
+    rot('mh', m * 6 + s * .1);
+    rot('sh', s * 6);
+    document.body.dataset.tone = (h >= 6 && h < 16) ? 'day' : (h >= 16 && h < 19) ? 'dusk' : 'night';
+  }
+  tick();
+  setInterval(tick, 500);
+
+  /* ---------- 天気(Open-Meteo / キー不要) ---------- */
+  const DEFAULT_LOC = { name: '帯広', lat: 42.9236, lon: 143.1966 };
+  let loc = store.get('dash.loc', DEFAULT_LOC);
+  let view = store.get('dash.wview', 'hourly');
+  let wdata = null, lastOk = 0;
+
+  function wmo(c, day = true){
+    if (c === 0) return day ? ['☀️','快晴'] : ['🌙','快晴'];
+    if (c === 1) return day ? ['🌤️','晴れ'] : ['🌙','晴れ'];
+    if (c === 2) return day ? ['⛅','晴れ時々くもり'] : ['☁️','くもり時々晴れ'];
+    if (c === 3) return ['☁️','くもり'];
+    if (c === 45 || c === 48) return ['🌫️','霧'];
+    if ([51,53,55,56,57].includes(c)) return ['🌦️','霧雨'];
+    if ([61,63,65,66,67].includes(c)) return ['🌧️','雨'];
+    if ([71,73,75,77,85,86].includes(c)) return ['❄️','雪'];
+    if ([80,81,82].includes(c)) return ['🌦️','にわか雨'];
+    if ([95,96,99].includes(c)) return ['⛈️','雷雨'];
+    return ['🌡️','—'];
+  }
+  const deg = v => (Math.round(v) + '°').replace('-', '−');
+  const isDayHour = h => h >= 6 && h < 18;
+
+  function setBody(html){ $('wBody').innerHTML = html; }
+
+  function renderWeather(){
+    $('locName').textContent = loc.name;
+    $('tabH').setAttribute('aria-selected', view === 'hourly');
+    $('tabD').setAttribute('aria-selected', view === 'daily');
+    if (!wdata) return;
+    const j = wdata, cur = j.current, dly = j.daily, hr = j.hourly;
+    const [emo, label] = wmo(cur.weather_code, cur.is_day === 1);
+
+    let items = '';
+    if (view === 'hourly') {
+      const base = cur.time.slice(0, 13);
+      let idx = hr.time.findIndex(t => t.slice(0, 13) >= base);
+      if (idx < 0) idx = 0;
+      for (let i = 0; i < 6; i++) {
+        const k = idx + i * 2;
+        if (k >= hr.time.length) break;
+        const hour = parseInt(hr.time[k].slice(11, 13), 10);
+        const [e] = wmo(hr.weather_code[k], isDayHour(hour));
+        const pr = hr.precipitation_probability[k];
+        items += `<div class="it"><span class="t">${i === 0 ? '今' : hour + '時'}</span><span class="e">${e}</span><span class="v">${deg(hr.temperature_2m[k])}</span><span class="p">${pr > 0 ? pr + '%' : ''}</span></div>`;
+      }
+    } else {
+      for (let i = 0; i < dly.time.length && i < 7; i++) {
+        const [e] = wmo(dly.weather_code[i], true);
+        const day = i === 0 ? '今日' : i === 1 ? '明日' : WD[new Date(dly.time[i] + 'T00:00:00').getDay()];
+        const pr = dly.precipitation_probability_max[i];
+        items += `<div class="it"><span class="t">${day}</span><span class="e">${e}</span><span class="v">${deg(dly.temperature_2m_max[i])}</span><span class="n">${deg(dly.temperature_2m_min[i])}</span><span class="p">${pr > 0 ? pr + '%' : ''}</span></div>`;
+      }
+    }
+
+    setBody(`
+      <div class="w-now">
+        <div class="w-temp">${deg(cur.temperature_2m)}</div>
+        <div class="w-side">
+          <div class="w-desc"><span class="w-ico">${emo}</span><span>${label}</span></div>
+          <div class="w-sub">最高 ${deg(dly.temperature_2m_max[0])}　最低 ${deg(dly.temperature_2m_min[0])}</div>
+          <div class="w-sub w-feel">体感 ${deg(cur.apparent_temperature)}</div>
+        </div>
+      </div>
+      <div class="strip">${items}</div>`);
+  }
+
+  function showMsg(text){
+    setBody(`<div class="w-msg"><div>${text}</div><button class="pill" id="retry" type="button">再試行</button></div>`);
+    $('retry').addEventListener('click', loadWeather);
+  }
+
+  async function loadWeather(){
+    if (!wdata) setBody('<div class="w-msg">読み込み中…</div>');
+    const url = 'https://api.open-meteo.com/v1/forecast'
+      + `?latitude=${loc.lat}&longitude=${loc.lon}`
+      + '&current=temperature_2m,apparent_temperature,weather_code,is_day'
+      + '&hourly=temperature_2m,weather_code,precipitation_probability'
+      + '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max'
+      + '&timezone=auto&forecast_days=7';
+    try {
+      const r = await fetch(url);
+      if (!r.ok) throw new Error(r.status);
+      wdata = await r.json();
+      lastOk = Date.now();
+      renderWeather();
+    } catch (e) {
+      if (!wdata) showMsg('天気を取得できませんでした。<br>ネットワークを確認してください。');
+    }
+  }
+
+  $('tabH').addEventListener('click', () => { view = 'hourly'; store.set('dash.wview', view); renderWeather(); });
+  $('tabD').addEventListener('click', () => { view = 'daily';  store.set('dash.wview', view); renderWeather(); });
+
+  const sheet = $('sheet'), msg = $('locMsg');
+  const openSheet = () => { msg.textContent = ''; sheet.hidden = false; setTimeout(() => $('locInput').focus(), 50); };
+  const closeSheet = () => { sheet.hidden = true; $('locInput').blur(); };
+  $('locBtn').addEventListener('click', openSheet);
+  $('sheetClose').addEventListener('click', closeSheet);
+
+  function applyLoc(l){
+    loc = l; store.set('dash.loc', loc); wdata = null;
+    closeSheet(); renderWeather(); loadWeather();
+  }
+  $('locForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    const q = $('locInput').value.trim();
+    if (!q) return;
+    msg.textContent = '検索中…';
+    try {
+      const r = await fetch('https://geocoding-api.open-meteo.com/v1/search?count=1&language=ja&format=json&name=' + encodeURIComponent(q));
+      const j = await r.json();
+      const hit = j.results && j.results[0];
+      if (!hit) { msg.textContent = '見つかりませんでした。別の名前で試してください。'; return; }
+      $('locInput').value = '';
+      applyLoc({ name: hit.name, lat: hit.latitude, lon: hit.longitude });
+    } catch { msg.textContent = '検索できませんでした。ネットワークを確認してください。'; }
+  });
+  $('geoBtn').addEventListener('click', () => {
+    if (!navigator.geolocation) { msg.textContent = 'この端末では現在地を使えません。'; return; }
+    msg.textContent = '現在地を取得中…';
+    navigator.geolocation.getCurrentPosition(
+      p => applyLoc({ name: '現在地', lat: p.coords.latitude, lon: p.coords.longitude }),
+      () => { msg.textContent = '現在地を取得できませんでした。位置情報の許可を確認してください。'; },
+      { timeout: 10000, maximumAge: 600000 }
+    );
+  });
+
+  renderWeather();
+  loadWeather();
+  setInterval(loadWeather, 15 * 60 * 1000);
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && Date.now() - lastOk > 10 * 60 * 1000) loadWeather();
+  });
+
+  /* ---------- ToDo ---------- */
+  let todos = store.get('dash.todos', []);
+  if (!Array.isArray(todos)) todos = [];
+  const CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+  const CROSS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+  const save = () => store.set('dash.todos', todos);
+
+  function renderTodos(){
+    const list = $('list');
+    list.textContent = '';
+    const sorted = [...todos.filter(t => !t.done), ...todos.filter(t => t.done)];
+    if (!sorted.length) {
+      const p = document.createElement('li');
+      p.className = 'empty';
+      p.style.cssText = 'border:0;display:block;animation:none';
+      p.textContent = 'タスクはありません。下の欄から追加できます。';
+      list.appendChild(p);
+    }
+    for (const t of sorted) {
+      const li = document.createElement('li');
+      if (t.done) li.className = 'done';
+      const chk = document.createElement('button');
+      chk.type = 'button'; chk.className = 'chk'; chk.innerHTML = CHECK;
+      chk.setAttribute('role', 'checkbox');
+      chk.setAttribute('aria-checked', String(!!t.done));
+      chk.setAttribute('aria-label', t.done ? '未完了に戻す' : '完了にする');
+      chk.addEventListener('click', () => { t.done = !t.done; save(); renderTodos(); });
+      const txt = document.createElement('span');
+      txt.className = 'txt'; txt.textContent = t.text;
+      const del = document.createElement('button');
+      del.type = 'button'; del.className = 'del'; del.innerHTML = CROSS;
+      del.setAttribute('aria-label', 'タスクを削除');
+      del.addEventListener('click', () => { todos = todos.filter(x => x.id !== t.id); save(); renderTodos(); });
+      li.append(chk, txt, del);
+      list.appendChild(li);
+    }
+    const left = todos.filter(t => !t.done).length;
+    $('count').textContent = !todos.length ? '' : left === 0 ? 'すべて完了' : `残り ${left}件`;
+    $('clearDone').hidden = !todos.some(t => t.done);
+  }
+
+  $('addForm').addEventListener('submit', e => {
+    e.preventDefault();
+    const v = $('addInput').value.trim();
+    if (!v) return;
+    todos.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), text: v, done: false });
+    $('addInput').value = '';
+    save(); renderTodos();
+    const list = $('list'); list.scrollTop = 0;
+    $('addInput').focus();
+  });
+  $('clearDone').addEventListener('click', () => { todos = todos.filter(t => !t.done); save(); renderTodos(); });
+  renderTodos();
+})();
+</script>
+</body>
+</html>
