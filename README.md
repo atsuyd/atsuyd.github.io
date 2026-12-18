@@ -1,1 +1,0 @@
-# atsuyd.github.io
