@@ -1,0 +1,1686 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>Dashboard</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Dashboard">
+<meta name="theme-color" id="themeColor" content="#0b0b0d">
+<meta name="color-scheme" content="light dark">
+<script>
+/* 初回描画前にテーマを適用(ちらつき防止) */
+(function(){
+  var pref=null;
+  try{ var v=localStorage.getItem('dash.theme'); if(v) pref=JSON.parse(v); }catch(e){}
+  if(pref!=='light'&&pref!=='dark') pref = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  document.documentElement.dataset.eff = pref;
+})();
+</script>
+<style>
+:root{
+  --font:-apple-system,BlinkMacSystemFont,"SF Pro Display","SF Pro Text","Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic UI","Noto Sans JP",system-ui,sans-serif;
+  --ease:cubic-bezier(.2,.8,.2,1);
+  --spring:cubic-bezier(.34,1.4,.4,1);
+  --warm:#ff9f0a;--danger:#ff453a;--ok:#30d158;--rain:var(--text-2);
+}
+:root[data-eff="dark"]{
+  color-scheme:dark;
+  --bg:#09090b;
+  --text:#f5f5f7;--text-2:rgba(245,245,247,.7);--text-3:rgba(245,245,247,.42);
+  --g1:rgba(255,255,255,.16);--g2:rgba(255,255,255,.045);
+  --spec:rgba(255,255,255,.6);--rim:rgba(255,255,255,.55);--rim2:rgba(255,255,255,.07);
+  --sheen:rgba(255,255,255,.2);--sheen2:rgba(255,255,255,.07);
+  --glass-sh:0 0 26px rgba(0,0,0,.42),0 1px 3px rgba(0,0,0,.3);
+  --inner:rgba(255,255,255,.08);--inner-2:rgba(255,255,255,.15);--line:rgba(255,255,255,.1);
+  --accent:#0a84ff;
+  --panel:rgba(36,36,42,.8);--pop:rgba(44,44,52,.72);--overlay:rgba(0,0,0,.5);
+  --flip-top:#2b2b2f;--flip-bot:#202023;--flip-text:#f5f5f7;--flip-split:#09090b;--flip-shadow:0 0 34px rgba(0,0,0,.55);
+  --amb1:#ffffff;--amb2:#8d95a8;--amb-o:.07;--hl-a:.16;
+  --lens1:rgba(255,255,255,.26);--lens2:rgba(255,255,255,.08);--lens-hi:rgba(255,255,255,.75);--lens-lo:rgba(255,255,255,.14);--lens-rim:rgba(255,255,255,.2);
+}
+:root[data-eff="light"]{
+  color-scheme:light;
+  --bg:#eef0f4;
+  --text:#1d1d1f;--text-2:rgba(29,29,31,.66);--text-3:rgba(29,29,31,.4);
+  --g1:rgba(255,255,255,.82);--g2:rgba(255,255,255,.4);
+  --spec:#fff;--rim:rgba(255,255,255,1);--rim2:rgba(110,125,160,.14);
+  --sheen:rgba(255,255,255,.95);--sheen2:rgba(255,255,255,.4);
+  --glass-sh:0 0 24px rgba(40,55,100,.15),0 1px 2px rgba(20,30,60,.06);
+  --inner:rgba(0,0,0,.045);--inner-2:rgba(0,0,0,.085);--line:rgba(0,0,0,.09);
+  --accent:#007aff;
+  --panel:rgba(255,255,255,.86);--pop:rgba(255,255,255,.8);--overlay:rgba(30,35,50,.28);
+  --flip-top:#ffffff;--flip-bot:#f0f1f4;--flip-text:#1d1d1f;--flip-split:#d5d8de;--flip-shadow:0 0 30px rgba(30,40,70,.17);
+  --amb1:#ffffff;--amb2:#c6ccd8;--amb-o:.75;--hl-a:.8;
+  --lens1:rgba(255,255,255,.98);--lens2:rgba(255,255,255,.6);--lens-hi:#ffffff;--lens-lo:rgba(100,115,150,.2);--lens-rim:rgba(120,135,170,.2);
+}
+
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none}
+body{
+  font-family:var(--font);color:var(--text);background:var(--bg);
+  -webkit-font-smoothing:antialiased;
+  -webkit-user-select:none;user-select:none;touch-action:manipulation;
+  transition:background-color .4s var(--ease),color .4s var(--ease);
+}
+input,textarea{-webkit-user-select:text;user-select:text}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;transition:transform .25s var(--spring),background-color .25s var(--ease),color .25s var(--ease),opacity .25s}
+button:active{transform:scale(.94)}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+h1,h2,h3,p{margin:0}
+html.no-tr *,html.no-tr *::before,html.no-tr *::after{transition:none!important}
+
+/* ===== 背景のやわらかい光(ガラスに映り込む) ===== */
+.ambient{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:0}
+.ambient i{position:absolute;border-radius:50%;filter:blur(70px);opacity:var(--amb-o);will-change:transform;transition:opacity .6s}
+.ambient i:nth-child(1){width:62vmax;height:62vmax;left:-16vmax;top:-22vmax;background:var(--amb1);animation:float1 28s ease-in-out infinite alternate}
+.ambient i:nth-child(2){width:56vmax;height:56vmax;right:-18vmax;bottom:-24vmax;background:var(--amb2);animation:float2 36s ease-in-out infinite alternate}
+@keyframes float1{to{transform:translate3d(14vmax,10vmax,0) scale(1.12)}}
+@keyframes float2{to{transform:translate3d(-12vmax,-9vmax,0) scale(1.1)}}
+
+/* ===== 全体レイアウト ===== */
+.app{
+  position:relative;z-index:1;
+  height:100vh;height:100dvh;
+  padding:max(20px,env(safe-area-inset-top)) max(20px,env(safe-area-inset-right)) max(20px,env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left));
+  display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px;
+}
+.main{position:relative;min-width:0;min-height:0}
+
+/* ===== ガラス ===== */
+.card,.rail,.pop,.panel{
+  background:linear-gradient(150deg,var(--g1),var(--g2));
+  -webkit-backdrop-filter:blur(34px) saturate(1.9) brightness(1.05);
+  backdrop-filter:blur(34px) saturate(1.9) brightness(1.05);
+  box-shadow:inset 0 1.5px 1px var(--spec),inset 0 -1px 1px var(--rim2),inset 0 0 44px rgba(255,255,255,.035),var(--glass-sh);
+  transition:background-color .4s var(--ease),box-shadow .4s var(--ease),transform .4s var(--spring);
+}
+.card::before,.rail::before{
+  content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+  background:
+    radial-gradient(circle 240px at var(--mx,50%) var(--my,50%),rgb(255 255 255 / calc(var(--hl,0) * var(--hl-a,.16))),transparent 72%),
+    radial-gradient(75% 60% at 18% -8%,var(--sheen),transparent 70%),
+    linear-gradient(115deg,transparent 36%,var(--sheen2) 49%,transparent 62%);
+  opacity:.85;
+}
+.card::after,.rail::after{
+  content:"";position:absolute;inset:0;border-radius:inherit;padding:1.2px;pointer-events:none;
+  background:linear-gradient(140deg,var(--rim),transparent 34%,transparent 66%,var(--rim));
+  opacity:.75;
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;
+  mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);mask-composite:exclude;
+}
+.card{
+  position:relative;container:card/size;min-width:0;min-height:0;overflow:hidden;
+  border-radius:32px;padding:clamp(14px,2.2vmin,26px);
+  display:flex;flex-direction:column;
+}
+.card>*{position:relative}
+.card.pressable{cursor:pointer}
+.card.pressable:active{transform:scale(.985)}
+.title{font-size:.95rem;font-weight:600;color:var(--text-2);letter-spacing:.01em}
+.row{display:flex;align-items:center;gap:10px}
+.between{justify-content:space-between}
+
+/* カードの登場アニメーション */
+.view.active>.card,.view.active>.tiles>.card{
+  animation:cardIn .65s var(--ease) backwards;animation-delay:calc(var(--i,0)*70ms);
+}
+@keyframes cardIn{from{opacity:0;transform:translateY(22px) scale(.97)}to{opacity:1;transform:none}}
+
+/* ===== 左メニューバー ===== */
+.rail{
+  position:relative;width:86px;border-radius:32px;padding:14px 10px;
+  display:flex;flex-direction:column;justify-content:space-between;align-items:center;
+}
+.rail>*{position:relative}
+.rail-nav{position:relative;display:flex;flex-direction:column;gap:8px}
+.rail-foot{display:flex;flex-direction:column;gap:8px}
+.nav{
+  position:relative;z-index:1;width:64px;height:62px;border:0;border-radius:22px;background:none;color:var(--text-2);
+  display:grid;place-items:center;padding:0;
+}
+.nav svg{width:27px;height:27px;display:block}
+.nav.active{color:var(--accent)}
+a.nav{text-decoration:none}
+.nav.util{background:var(--inner);height:56px;box-shadow:inset 0 1px 0 var(--spec)}
+.theme .i{display:none}
+.theme[data-pref="light"] .i-sun,.theme[data-pref="dark"] .i-moon{display:block}
+.spin svg{animation:spinOnce .6s var(--spring)}
+@keyframes spinOnce{from{transform:rotate(-200deg) scale(.4);opacity:0}to{transform:none;opacity:1}}
+
+/* 動くガラス(選択インジケーター) */
+/* 動くガラス(選択レンズ) */
+.glass-ind{
+  position:absolute;left:0;top:0;width:0;height:0;z-index:0;pointer-events:none;
+  border-radius:var(--gr,22px);transform-origin:center;will-change:left,top,width,height,transform;
+  background:linear-gradient(160deg,var(--lens1),var(--lens2));
+  -webkit-backdrop-filter:blur(10px) saturate(1.9) brightness(1.12);backdrop-filter:blur(10px) saturate(1.9) brightness(1.12);
+  box-shadow:inset 0 1.5px 1px var(--lens-hi),inset 0 -1.5px 2px var(--lens-lo),inset 0 0 0 1px var(--lens-rim),0 0 14px rgba(0,0,0,.16);
+  transition:opacity .3s;
+}
+
+/* ===== ビュー切替 ===== */
+.view{display:none;height:100%;position:relative}
+.view.active{display:grid}
+
+/* ===== フリップ時計(時・分の大きなカード) ===== */
+.fc{display:flex;align-items:center;justify-content:center;gap:.06em;line-height:1}
+.flip{
+  position:relative;width:1.62em;height:1.5em;font-size:1em;perspective:7em;
+  border-radius:.1em;box-shadow:var(--flip-shadow);
+  font-weight:700;letter-spacing:-.04em;font-variant-numeric:tabular-nums;color:var(--flip-text);
+}
+.flip::after{content:"";position:absolute;left:0;right:0;top:50%;height:.01em;min-height:1.5px;background:var(--flip-split);z-index:6;transform:translateY(-50%)}
+.half,.leaf{position:absolute;left:0;width:100%;height:50%;overflow:hidden;backface-visibility:hidden;-webkit-backface-visibility:hidden}
+.half.top,.leaf.top{top:0;border-radius:.1em .1em 0 0;background:var(--flip-top)}
+.half.bottom,.leaf.bottom{top:50%;border-radius:0 0 .1em .1em;background:var(--flip-bot)}
+.half{z-index:1}
+.half span,.leaf span{position:absolute;left:0;width:100%;height:200%;display:flex;align-items:center;justify-content:center}
+.top span{top:0}
+.bottom span{bottom:0}
+.leaf{display:none}
+.flip.go .leaf{display:block}
+.leaf.top{z-index:3;transform-origin:50% 100%;animation:ftop .3s cubic-bezier(.55,0,.85,.55) forwards}
+.leaf.bottom{z-index:2;transform-origin:50% 0;transform:rotateX(90deg);animation:fbot .3s .29s cubic-bezier(.2,.55,.4,1) forwards}
+@keyframes ftop{to{transform:rotateX(-90deg)}}
+@keyframes fbot{to{transform:rotateX(0deg)}}
+/* カード内の小さな表示(カードがめくれても動かない) */
+.fo{position:absolute;inset:0;z-index:8;pointer-events:none}
+.fo span{position:absolute;font-size:.1em;font-weight:600;letter-spacing:0;color:var(--text-2);white-space:nowrap;font-variant-numeric:tabular-nums}
+.fo .d{top:.17em;left:0;right:0;text-align:center}
+.fo .ap{left:.14em;bottom:.13em;font-weight:700;letter-spacing:.04em}
+.fo .sc{right:.14em;bottom:.13em}
+
+/* ===== 天気アイコン ===== */
+.wi{width:1em;height:1em;display:block;overflow:visible;filter:drop-shadow(0 2px 3px rgba(20,35,70,.3))}
+.wi-drop{animation:drop 1.3s ease-in infinite}
+@keyframes drop{0%{transform:translateY(-3px);opacity:0}25%{opacity:1}100%{transform:translateY(8px);opacity:0}}
+.wi-flake{animation:flake 2.8s ease-in-out infinite}
+@keyframes flake{0%{transform:translate(0,-4px);opacity:0}20%{opacity:1}100%{transform:translate(2px,6px);opacity:0}}
+.wi-bolt{animation:bolt 3s steps(1,end) infinite}
+@keyframes bolt{0%,84%,100%{opacity:1}88%{opacity:.2}92%{opacity:1}96%{opacity:.35}}
+.wi-fog{animation:fogm 5s ease-in-out infinite alternate}
+@keyframes fogm{from{transform:translateX(-2px)}to{transform:translateX(3px)}}
+.wi-star{animation:tw 3s ease-in-out infinite alternate}
+@keyframes tw{from{opacity:.35}to{opacity:1}}
+.wi-glow{animation:glow 4s ease-in-out infinite alternate}
+@keyframes glow{from{opacity:.16}to{opacity:.34}}
+.wi.k-cloudy,.wi.k-partly-day,.wi.k-partly-night{animation:bob 6s ease-in-out infinite alternate}
+@keyframes bob{from{transform:translateY(-1.5%)}to{transform:translateY(1.5%)}}
+.wi.still,.wi.still *{animation:none!important}
+
+/* ===== ホーム ===== */
+#v-home.active{
+  gap:16px;grid-template-columns:1.12fr 1fr;grid-template-rows:minmax(0,1fr) minmax(0,1.08fr);
+  grid-template-areas:"clock todo" "weather todo";
+}
+@media (orientation:portrait){
+  #v-home.active{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,.8fr) minmax(0,1fr) minmax(0,1.15fr);grid-template-areas:"clock" "weather" "todo"}
+}
+.w-clock{grid-area:clock;align-items:center;justify-content:center}
+.w-clock .fc{font-size:min(27cqw,36cqh)}
+.w-weather{grid-area:weather;gap:clamp(8px,2cqh,14px)}
+
+.w-top{display:flex;align-items:center;justify-content:space-between;gap:10px;flex:none}
+.loc-ro{display:inline-flex;align-items:center;gap:6px;font-size:1rem;font-weight:600;min-width:0}
+.loc-ro svg,.loc svg{width:16px;height:16px;flex:none}
+.loc-ro span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.badge{flex:none;padding:5px 12px;border-radius:999px;font-size:.8rem;font-weight:700;background:var(--warm);color:#1d1d1f;animation:pulse 2.4s ease-in-out infinite}
+.badge.red{background:var(--danger);color:#fff}
+@keyframes pulse{50%{transform:scale(1.07)}}
+.w-now{flex:1;min-height:0;display:flex;align-items:center;gap:clamp(14px,4cqw,30px)}
+.w-temp{font-size:min(22cqw,36cqh);font-weight:200;letter-spacing:-.05em;line-height:1;font-variant-numeric:tabular-nums}
+.w-side{display:flex;flex-direction:column;gap:4px;min-width:0}
+.w-desc{font-size:clamp(1.05rem,7cqh,1.5rem);font-weight:600;display:flex;align-items:center;gap:10px}
+.w-desc .wi{font-size:1.9em;flex:none}
+.w-sub{font-size:.95rem;color:var(--text-2);font-variant-numeric:tabular-nums}
+.strip{flex:none;display:flex;gap:2px;padding:10px 6px;border-radius:24px;background:var(--inner);box-shadow:inset 0 1px 0 var(--spec)}
+.it{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:3px}
+.it .t{font-size:.8rem;color:var(--text-2);font-weight:500}
+.it:first-child .t{color:var(--text);font-weight:700}
+.it .e{font-size:clamp(1.6rem,9cqh,2.3rem);line-height:1}
+.it .v{font-size:1.02rem;font-weight:600;font-variant-numeric:tabular-nums}
+.it .p{font-size:.74rem;color:var(--rain);min-height:1em;font-variant-numeric:tabular-nums}
+@container card (max-height:330px){.w-feel,.it .p{display:none}}
+
+/* ToDo ミニ(ホーム・閲覧のみ) */
+.w-todo{grid-area:todo;gap:10px}
+.td-mini-head{display:flex;align-items:baseline;justify-content:space-between;flex:none}
+.td-mini-head h2{font-size:clamp(1.4rem,5cqmin,2.1rem);font-weight:700;letter-spacing:-.02em}
+.count{font-size:.95rem;color:var(--text-2);font-variant-numeric:tabular-nums}
+.mini-list{flex:1;min-height:0;margin:0;padding:0;list-style:none;overflow:hidden;
+  -webkit-mask-image:linear-gradient(#000 80%,transparent);mask-image:linear-gradient(#000 80%,transparent)}
+.mini-list li{display:flex;align-items:center;gap:12px;min-height:50px;padding:6px 2px;border-bottom:1px solid var(--line);animation:itemIn .5s var(--ease) backwards;animation-delay:calc(var(--k,0)*50ms)}
+.mini-list li:last-child{border-bottom:0}
+.dot{flex:none;width:12px;height:12px;border-radius:50%;background:var(--text-3)}
+.mi-body{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.mi-title{font-size:1.05rem;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mi-meta{font-size:.82rem;color:var(--text-2);display:flex;gap:8px;align-items:center}
+.due-over{color:var(--danger);font-weight:600}
+.pri{color:var(--text-2);font-weight:800;letter-spacing:-.05em}
+.empty{margin:auto;text-align:center;color:var(--text-2);line-height:1.7;padding:12px}
+
+/* ===== 時計画面 ===== */
+#v-clock.active{grid-template-columns:minmax(0,1fr)}
+.clock-card{align-items:center;justify-content:center;gap:clamp(14px,4cqh,36px)}
+.clock-card .fc{font-size:min(28cqw,40cqh)}
+.seg.cl-fmt{position:absolute;top:clamp(14px,2.2vmin,26px);right:clamp(14px,2.2vmin,26px)}
+.seg{position:relative;display:inline-flex;padding:3px;border-radius:999px;background:var(--inner);box-shadow:inset 0 1px 2px rgba(0,0,0,.12)}
+.seg button{position:relative;z-index:1;border:0;background:none;color:var(--text-2);min-height:34px;padding:0 16px;border-radius:999px;font-size:.88rem;font-weight:600}
+.seg button[aria-pressed="true"]{color:var(--text)}
+
+/* ===== 天気画面 ===== */
+#v-weather.active{
+  gap:16px;grid-template-columns:minmax(0,5fr) minmax(0,7fr);
+  grid-template-rows:minmax(0,1.2fr) minmax(0,.62fr) minmax(0,1.1fr);
+  grid-template-areas:"hero hourly" "week alert" "week tiles";
+}
+@media (orientation:portrait){
+  #v-weather.active{
+    grid-template-columns:minmax(0,1fr);
+    grid-template-rows:minmax(0,.95fr) minmax(0,.8fr) minmax(0,.5fr) minmax(0,1.15fr) minmax(0,1fr);
+    grid-template-areas:"hero" "hourly" "alert" "week" "tiles";
+  }
+}
+#wHero{grid-area:hero;gap:8px}
+#wHourly{grid-area:hourly;gap:8px}
+#wWeek{grid-area:week;gap:6px}
+#wAlert{grid-area:alert;gap:8px}
+.tiles{grid-area:tiles;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:16px;min-height:0;min-width:0}
+.loc{display:inline-flex;align-items:center;gap:6px;min-height:40px;max-width:70%;padding:0 14px 0 10px;border:0;border-radius:999px;background:var(--inner);font-weight:600;font-size:1rem;box-shadow:inset 0 1px 0 var(--spec)}
+.loc span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.stamp{font-size:.8rem;color:var(--text-3)}
+.h-main{flex:1;min-height:0;display:flex;align-items:center;gap:clamp(14px,4cqw,28px)}
+#wHero .w-temp{font-size:min(30cqw,40cqh)}
+.hero-foot{display:flex;gap:18px;flex-wrap:wrap;font-size:.92rem;color:var(--text-2);font-variant-numeric:tabular-nums}
+.hr{flex:1;min-height:0;display:flex;align-items:stretch;gap:2px}
+.hr .it{padding:8px 0;border-radius:18px;justify-content:center;gap:6px;animation:itemIn .5s var(--ease) backwards;animation-delay:calc(var(--k,0)*40ms)}
+.hr .it:first-child{background:var(--inner)}
+.hr .it .e{font-size:clamp(1.6rem,10cqh,2.2rem)}
+.wk{flex:1;min-height:0;display:flex;flex-direction:column}
+.wk-row{flex:1;min-height:0;display:grid;grid-template-columns:3.4em 2em 2.6em minmax(0,1fr);align-items:center;gap:8px;border-top:1px solid var(--line);font-variant-numeric:tabular-nums;animation:itemIn .5s var(--ease) backwards;animation-delay:calc(var(--k,0)*50ms)}
+.wk-row:first-child{border-top:0}
+.wk-d{font-weight:600;font-size:1rem}
+.wk-e{font-size:1.6rem;text-align:center;display:grid;place-items:center}
+.wk-p{font-size:.78rem;color:var(--rain);text-align:right}
+.wk-r{display:grid;grid-template-columns:2.6em minmax(0,1fr) 2.6em;align-items:center;gap:8px;font-size:.98rem}
+.wk-r .lo{color:var(--text-2);text-align:right}
+.wk-r .hi{font-weight:600}
+.track{position:relative;height:6px;border-radius:6px;background:var(--inner-2)}
+.track i{position:absolute;top:0;bottom:0;border-radius:6px;background:var(--text-2);transform-origin:left;animation:grow .8s var(--ease) backwards;animation-delay:calc(var(--k,0)*60ms + .15s)}
+@keyframes grow{from{transform:scaleX(0);opacity:0}}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{padding:6px 14px;border-radius:999px;font-size:.88rem;font-weight:700;background:#ffd60a;color:#1d1d1f;animation:itemIn .5s var(--spring) backwards}
+.chip.w{background:var(--danger);color:#fff}
+.chip.s{background:#bf5af2;color:#fff}
+.al-body{flex:1;min-height:0;display:flex;flex-direction:column;gap:8px;overflow:hidden}
+.al-ok{display:flex;align-items:center;gap:10px;color:var(--text-2);font-size:1rem}
+.al-ok b{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--text-2);color:var(--bg);font-size:.9rem;animation:itemIn .6s var(--spring) backwards}
+.al-text{font-size:.9rem;color:var(--text-2);line-height:1.5;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.tile{gap:6px;justify-content:space-between}
+.tl-v{font-size:clamp(1.6rem,22cqh,2.6rem);font-weight:300;letter-spacing:-.03em;line-height:1;font-variant-numeric:tabular-nums}
+.tl-v small{font-size:.42em;font-weight:600;letter-spacing:0;color:var(--text-2);margin-left:6px}
+.tl-s{font-size:.85rem;color:var(--text-2);font-variant-numeric:tabular-nums}
+.gauge{position:relative;height:6px;border-radius:6px;background:var(--inner-2);flex:none}
+.gauge.pr{background:var(--inner-2)}
+.gauge i{position:absolute;top:50%;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.4);animation:slideIn 1s var(--ease) backwards}
+@keyframes slideIn{from{left:0!important}}
+.gauge.fill i{display:none}
+.gauge.fill b{position:absolute;left:0;top:0;bottom:0;border-radius:6px;background:var(--text-2);transform-origin:left;animation:grow 1s var(--ease) backwards}
+.sun-svg{flex:1;min-height:0;width:100%}
+.sun-svg .sun-dot{animation:pulseDot 3s ease-in-out infinite;transform-origin:center;transform-box:fill-box}
+@keyframes pulseDot{50%{transform:scale(1.25)}}
+.sun-times{display:flex;justify-content:space-between;font-size:.9rem;font-variant-numeric:tabular-nums}
+.sun-times span{color:var(--text-2)}
+.msg{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;color:var(--text-2);text-align:center}
+.pill{border:0;min-height:40px;padding:0 20px;border-radius:999px;background:var(--inner-2);font-size:.95rem;font-weight:600;box-shadow:inset 0 1px 0 var(--spec)}
+.pill.primary{background:var(--accent);color:#fff}
+.pill.danger{background:var(--danger);color:#fff}
+@container card (max-height:300px){#wHero .hero-foot{display:none}}
+@keyframes itemIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+
+/* ===== オーバーレイ ===== */
+.overlay{position:absolute;inset:0;z-index:30;display:grid;place-items:center;background:var(--overlay);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);border-radius:32px;animation:ovIn .3s var(--ease)}
+.overlay[hidden]{display:none}
+.overlay:not([hidden]) .panel{animation:panelIn .5s var(--spring)}
+.overlay.closing{animation:ovOut .26s var(--ease) forwards}
+.overlay.closing .panel{animation:panelOut .26s var(--ease) forwards}
+@keyframes ovIn{from{opacity:0}to{opacity:1}}
+@keyframes ovOut{to{opacity:0}}
+@keyframes panelIn{from{opacity:0;transform:translateY(28px) scale(.9)}to{opacity:1;transform:none}}
+@keyframes panelOut{to{opacity:0;transform:translateY(18px) scale(.94)}}
+.panel{position:relative;width:min(560px,92%);max-height:94%;overflow:auto;padding:24px;border-radius:30px;background:var(--panel);display:flex;flex-direction:column;gap:14px}
+.panel h3{font-size:1.25rem;font-weight:700}
+.panel form{display:flex;gap:10px}
+.in{height:48px;padding:0 16px;border:0;border-radius:14px;background:var(--inner);color:var(--text);font-size:17px;min-width:0;width:100%;box-shadow:inset 0 1px 2px rgba(0,0,0,.12)}
+.in::placeholder{color:var(--text-3)}
+textarea.in{height:auto;padding:12px 16px;resize:none;line-height:1.5}
+.field{display:flex;flex-direction:column;gap:6px;min-width:0}
+.field>label,.field>.lbl{font-size:.85rem;font-weight:600;color:var(--text-2)}
+.fields2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.fbtn{display:flex;align-items:center;gap:10px;height:48px;padding:0 14px;border:0;border-radius:14px;background:var(--inner);font-size:1rem;text-align:left;min-width:0;box-shadow:inset 0 1px 2px rgba(0,0,0,.12)}
+.fbtn svg{width:18px;height:18px;flex:none;color:var(--text-2)}
+.fbtn .fv{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text-3)}
+.fbtn.set .fv{color:var(--text)}
+.panel .btns{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap}
+.panel .btns .sp{flex:1}
+.panel p.hint{min-height:1.3em;font-size:.9rem;color:var(--text-2)}
+
+/* ===== ポップオーバー(カレンダー・ダイヤル) ===== */
+.pop-layer{position:fixed;inset:0;z-index:60}
+.pop-layer[hidden]{display:none}
+.pop{position:absolute;padding:14px;border-radius:28px;background:var(--pop);animation:popIn .38s var(--spring)}
+.pop.closing{animation:popOut .2s var(--ease) forwards}
+@keyframes popIn{from{opacity:0;transform:scale(.82) translateY(8px)}to{opacity:1;transform:none}}
+@keyframes popOut{to{opacity:0;transform:scale(.9)}}
+.pop-foot{display:flex;justify-content:space-between;align-items:center;margin-top:8px}
+.link{border:0;background:none;color:var(--accent);font-weight:600;font-size:.95rem;padding:8px 10px;border-radius:12px}
+.cal-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+.cal-title{font-size:1.05rem;font-weight:700}
+.cal-nav{width:36px;height:36px;border:0;border-radius:50%;background:var(--inner);display:grid;place-items:center;padding:0}
+.cal-nav svg{width:16px;height:16px}
+.cal-wd,.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:2px}
+.cal-wd span{text-align:center;font-size:.74rem;font-weight:600;color:var(--text-3);padding:6px 0}
+.cal-grid{overflow:hidden}
+.cal-grid.r{animation:slideR .3s var(--ease)}
+.cal-grid.l{animation:slideL .3s var(--ease)}
+@keyframes slideR{from{opacity:0;transform:translateX(24px)}}
+@keyframes slideL{from{opacity:0;transform:translateX(-24px)}}
+.cal-d{height:40px;border:0;border-radius:50%;background:none;font-size:1rem;font-weight:500;font-variant-numeric:tabular-nums;padding:0}
+.cal-d.out{color:var(--text-3)}
+.cal-d.today{box-shadow:inset 0 0 0 1.5px var(--accent);color:var(--accent);font-weight:700}
+.cal-d.sel{background:var(--accent);color:#fff;box-shadow:0 0 12px color-mix(in srgb,var(--accent) 45%,transparent);font-weight:700}
+.wheels{display:flex;align-items:center;justify-content:center;gap:4px}
+.wheels .sep{font-size:1.4rem;font-weight:700;color:var(--text-2)}
+.wheel{position:relative;width:92px;height:220px}
+.wheel.wide{width:210px}
+.wheel-band{position:absolute;left:0;right:0;top:88px;height:44px;border-radius:14px;background:var(--inner-2);box-shadow:inset 0 1px 0 var(--spec);pointer-events:none}
+.wheel-track{position:relative;height:100%;overflow-y:auto;scroll-snap-type:y mandatory;padding:88px 0;scrollbar-width:none;overscroll-behavior:contain;
+  -webkit-mask-image:linear-gradient(transparent,#000 32%,#000 68%,transparent);mask-image:linear-gradient(transparent,#000 32%,#000 68%,transparent)}
+.wheel-track::-webkit-scrollbar{display:none}
+.wheel-item{height:44px;display:flex;align-items:center;justify-content:center;gap:10px;scroll-snap-align:center;font-size:1.3rem;font-weight:600;font-variant-numeric:tabular-nums;cursor:pointer;color:var(--text-2);transition:color .2s}
+.wheel-item.on{color:var(--text)}
+.wheel-item i{width:12px;height:12px;border-radius:50%;display:block;flex:none}
+.wheel-item .pm{color:var(--text-2);font-weight:800}
+
+/* ===== ToDo / Music 画面 ===== */
+#v-todo.active{gap:16px;grid-template-columns:260px minmax(0,1fr)}
+@media (orientation:portrait){#v-todo.active{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}}
+.tf{gap:6px;padding:clamp(12px,2vmin,20px)}
+.tf h2{font-size:1.9rem;font-weight:700;letter-spacing:-.02em;padding:6px 8px 10px}
+.tf-nav{position:relative;display:flex;flex-direction:column;gap:2px;min-height:0;overflow:hidden}
+.tf-item{position:relative;z-index:1;display:flex;align-items:center;gap:12px;width:100%;min-height:44px;padding:0 12px;border:0;border-radius:14px;background:none;text-align:left;font-size:1rem;font-weight:500;color:var(--text)}
+.tf-item .ic{flex:none;width:22px;height:22px;color:var(--text-2);transition:color .3s}
+.tf-item .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tf-item .n{font-size:.88rem;color:var(--text-3);font-variant-numeric:tabular-nums;transition:color .3s}
+.tf-item.active{color:var(--text);font-weight:600}
+.tf-item.active .ic{color:var(--accent)}
+.tf-item.active .n{color:var(--text-2)}
+.tf-sep{position:relative;z-index:1;display:flex;align-items:center;justify-content:space-between;padding:14px 12px 4px;font-size:.85rem;font-weight:600;color:var(--text-2)}
+.tf-sep button{border:0;background:var(--inner);width:30px;height:30px;border-radius:50%;display:grid;place-items:center;padding:0}
+.tf-sep svg{width:14px;height:14px}
+.tf-lbl{position:relative;z-index:1;display:flex;align-items:center;gap:4px}
+.tf-lbl .tf-item{flex:1;width:auto}
+.lbl-del{flex:none;border:0;background:none;color:var(--text-3);min-width:36px;height:36px;border-radius:12px;font-size:.8rem;font-weight:700;padding:0 6px}
+.lbl-del.armed{background:var(--danger);color:#fff}
+.sw{display:flex;gap:10px;flex-wrap:wrap}
+.sw button{width:34px;height:34px;border-radius:50%;border:3px solid transparent;padding:0}
+.sw button[aria-pressed="true"]{border-color:var(--text);transform:scale(1.12)}
+@media (orientation:portrait){
+  .tf{flex-direction:row;align-items:center;gap:6px;overflow:hidden}
+  .tf h2,.tf-sep{display:none}
+  .tf-nav{flex-direction:row;overflow-x:auto;scrollbar-width:none;gap:6px;flex:1}
+  .tf-nav::-webkit-scrollbar{display:none}
+  .tf-item{width:auto;white-space:nowrap;flex:none;background:var(--inner)}
+  .tf-item.active{background:none}
+  .tf-lbl{flex:none}
+  .lbl-del{display:none}
+  .glass-ind{--gr:14px}
+}
+.tm{gap:12px}
+.tm-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex:none}
+.tm-head h2{font-size:clamp(1.6rem,4cqmin,2.2rem);font-weight:700;letter-spacing:-.02em;line-height:1.1}
+.tm-head .count{display:block;margin-top:2px}
+.tlist{flex:1;min-height:0;margin:0;padding:0;list-style:none;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none}
+.tlist::-webkit-scrollbar{display:none}
+.tlist li{display:flex;align-items:flex-start;gap:14px;padding:12px 4px;border-bottom:1px solid var(--line);animation:itemIn .5s var(--ease) backwards;animation-delay:calc(var(--k,0)*35ms)}
+.tlist li.out{animation:itemOut .26s var(--ease) forwards}
+@keyframes itemOut{to{opacity:0;transform:translateX(30px)}}
+.chk{flex:none;width:30px;height:30px;margin-top:2px;padding:0;border-radius:50%;border:2px solid var(--text-3);background:transparent;display:grid;place-items:center}
+.chk svg{width:16px;height:16px;opacity:0;transform:scale(.4);transition:opacity .2s,transform .35s var(--spring)}
+li.done .chk{background:var(--accent);border-color:var(--accent)}
+li.done .chk svg{opacity:1;transform:none}
+.t-body{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px;cursor:pointer}
+.t-title{font-size:1.12rem;font-weight:500;line-height:1.35;overflow-wrap:anywhere}
+li.done .t-title{color:var(--text-3);text-decoration:line-through}
+.t-memo{font-size:.9rem;color:var(--text-2);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.t-meta{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;font-size:.84rem;color:var(--text-2)}
+.lb{display:inline-flex;align-items:center;gap:6px;padding:2px 10px 2px 8px;border-radius:999px;background:var(--inner);font-weight:600;font-size:.8rem}
+.lb i{width:8px;height:8px;border-radius:50%;display:block}
+.composer{flex:none;display:flex;flex-direction:column;gap:10px;padding-top:10px;border-top:1px solid var(--line)}
+.c-row{display:flex;gap:10px}
+.c-row .in{height:52px;border-radius:999px;padding:0 22px;background:var(--inner-2)}
+.plus{flex:none;width:52px;height:52px;border:0;border-radius:50%;background:var(--accent);display:grid;place-items:center;padding:0;box-shadow:inset 0 1px 0 rgba(255,255,255,.4),0 0 14px rgba(10,132,255,.35)}
+.plus svg{width:22px;height:22px;transition:transform .4s var(--spring)}
+.plus:hover svg{transform:rotate(90deg)}
+.c-opts{display:flex;flex-wrap:wrap;gap:8px}
+.opt{display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 14px;border:0;border-radius:999px;background:var(--inner);min-width:0;font-size:.95rem;color:var(--text-2);box-shadow:inset 0 1px 0 var(--spec)}
+.opt svg{width:18px;height:18px;flex:none}
+.opt.set{background:color-mix(in srgb,var(--accent) 22%,transparent);color:var(--accent);font-weight:600}
+.opt .fv{max-width:11em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.memo-in{height:44px;border-radius:14px;padding:0 16px;background:var(--inner);border:0;font-size:16px;color:var(--text);width:100%}
+.memo-in::placeholder{color:var(--text-3)}
+
+/* ===== テーマ切替の波紋 ===== */
+::view-transition-old(root),::view-transition-new(root){animation:none;mix-blend-mode:normal}
+::view-transition-old(root){z-index:1}
+::view-transition-new(root){z-index:2}
+.ripple{position:fixed;inset:0;z-index:300;pointer-events:none}
+
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+  .ambient i{animation:none}
+}
+</style>
+</head>
+<body>
+
+<div class="ambient" aria-hidden="true"><i></i><i></i></div>
+
+<div class="app">
+
+  <!-- 左メニューバー(アイコンのみ) -->
+  <nav class="rail" aria-label="Menu">
+    <div class="rail-nav" id="railNav">
+      <button class="nav active" data-view="home" type="button" data-i18n-aria="nav.home" aria-current="page">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7"/><path d="M5.5 9.5V20h13V9.5"/><path d="M10 20v-5.5h4V20"/></svg>
+      </button>
+      <button class="nav" data-view="clock" type="button" data-i18n-aria="nav.clock">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.2 2"/></svg>
+      </button>
+      <button class="nav" data-view="weather" type="button" data-i18n-aria="nav.weather">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><defs><mask id="wnm" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><rect width="24" height="24" fill="#fff"/><path d="M9.2 20.2h8.2a3.6 3.6 0 0 0 .55-7.15 5.1 5.1 0 0 0-9.7.95 3.1 3.1 0 0 0 .95 6.2z" fill="#000" stroke="#000" stroke-width="3.4"/></mask></defs><g mask="url(#wnm)"><circle cx="8.2" cy="8.4" r="2.9"/><path d="M8.2 2.6v1.2M2.4 8.4h1.2M4.1 4.3l.85.85M12.3 4.3l-.85.85"/></g><path d="M9.2 20.2h8.2a3.6 3.6 0 0 0 .55-7.15 5.1 5.1 0 0 0-9.7.95 3.1 3.1 0 0 0 .95 6.2z"/></svg>
+      </button>
+      <a class="nav" id="musicApp" href="music://" data-i18n-aria="nav.music">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 17.4V6.3l9.2-2v11"/><circle cx="6.7" cy="17.5" r="2.4"/><circle cx="15.9" cy="15.5" r="2.4"/></svg>
+      </a>
+      <button class="nav" data-view="todo" type="button" data-i18n-aria="nav.todo">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7.5 5.6 9 8.5 6"/><path d="M4 16.5 5.6 18l2.9-3"/><path d="M12 7.5h8M12 16.5h8"/></svg>
+      </button>
+    </div>
+    <div class="rail-foot">
+      <button class="nav util" id="langBtn" type="button" data-i18n-aria="nav.lang"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="2.5" y="4" width="19" height="16" rx="5.5"/><text id="langIc" x="12" y="12" dy=".36em" text-anchor="middle" font-size="8.6" font-weight="800" fill="currentColor" stroke="none" font-family="-apple-system,BlinkMacSystemFont,Helvetica,Arial,sans-serif">JA</text></svg></button>
+      <button class="nav util theme" id="themeBtn" type="button" data-pref="light" data-i18n-aria="nav.theme">
+        <svg class="i i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4"/></svg>
+        <svg class="i i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg>
+      </button>
+    </div>
+  </nav>
+
+  <main class="main">
+
+    <!-- ホーム -->
+    <section class="view active" id="v-home">
+      <div class="card w-clock pressable" data-go="clock" role="button" tabindex="0" data-i18n-aria="nav.clock">
+        <div id="hFlip"></div>
+      </div>
+      <div class="card w-weather pressable" id="hWeather" data-go="weather" role="button" tabindex="0" data-i18n-aria="nav.weather"></div>
+      <div class="card w-todo pressable" id="hTodo" data-go="todo" role="button" tabindex="0" data-i18n-aria="nav.todo"></div>
+    </section>
+
+    <!-- 時計 -->
+    <section class="view" id="v-clock">
+      <div class="card clock-card">
+        <div class="cl-fmt seg" id="fmtSeg" role="group" aria-label="Time format">
+          <button type="button" id="f24" aria-pressed="true">24h</button>
+          <button type="button" id="f12" aria-pressed="false">12h</button>
+        </div>
+        <div id="cFlip"></div>
+      </div>
+    </section>
+
+    <!-- 天気 -->
+    <section class="view" id="v-weather">
+      <div class="card" id="wHero"></div>
+      <div class="card" id="wHourly"></div>
+      <div class="card" id="wWeek"></div>
+      <div class="card" id="wAlert"></div>
+      <div class="tiles">
+        <div class="card tile" id="tSun"></div>
+        <div class="card tile" id="tUv"></div>
+        <div class="card tile" id="tHum"></div>
+        <div class="card tile" id="tPres"></div>
+      </div>
+      <div class="overlay" id="locSheet" hidden>
+        <div class="panel" role="dialog">
+          <h3 data-i18n="w.changeLoc"></h3>
+          <form id="locForm">
+            <input class="in" id="locInput" type="search" data-i18n-ph="w.locPh" enterkeyhint="search" autocomplete="off">
+            <button class="pill primary" type="submit" data-i18n="w.search"></button>
+          </form>
+          <div class="btns" style="justify-content:flex-start">
+            <button class="pill" id="geoBtn" type="button" data-i18n="w.geo"></button>
+            <span class="sp"></span>
+            <button class="pill" id="locClose" type="button" data-i18n="w.close"></button>
+          </div>
+          <p class="hint" id="locMsg" role="status"></p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ToDo -->
+    <section class="view" id="v-todo">
+      <aside class="card tf">
+        <h2>ToDo</h2>
+        <div class="tf-nav" id="tfNav"></div>
+      </aside>
+      <section class="card tm">
+        <div class="tm-head">
+          <div><h2 id="tmTitle"></h2><span class="count" id="tmCount"></span></div>
+          <div class="row">
+            <button class="link" id="clearDone" type="button" hidden data-i18n="td.clearDone"></button>
+            <div class="seg" id="sortSeg" role="group">
+              <button type="button" data-sort="due" aria-pressed="true" data-i18n="td.sortDue"></button>
+              <button type="button" data-sort="pri" aria-pressed="false" data-i18n="td.sortPri"></button>
+              <button type="button" data-sort="new" aria-pressed="false" data-i18n="td.sortNew"></button>
+            </div>
+          </div>
+        </div>
+        <ul class="tlist" id="tlist"></ul>
+        <form class="composer" id="composer" autocomplete="off">
+          <div class="c-row">
+            <input class="in" id="newTitle" type="text" data-i18n-ph="td.newPh" enterkeyhint="done">
+            <button class="plus" type="submit" data-i18n-aria="td.add"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+          </div>
+          <div class="c-opts">
+            <button type="button" class="opt" data-pick="date" data-st="comp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5.5" width="16" height="14.5" rx="3"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/></svg><span class="fv"></span></button>
+            <button type="button" class="opt" data-pick="time" data-st="comp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.2 2"/></svg><span class="fv"></span></button>
+            <button type="button" class="opt" data-pick="label" data-st="comp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 12.2V4.5h7.7l9 9a1.8 1.8 0 0 1 0 2.5l-5.2 5.2a1.8 1.8 0 0 1-2.5 0l-9-9z"/><circle cx="8" cy="9" r="1.2"/></svg><span class="fv"></span></button>
+            <button type="button" class="opt" data-pick="pri" data-st="comp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 21V4.5M6 5h11l-2 4 2 4H6"/></svg><span class="fv"></span></button>
+          </div>
+          <input class="memo-in" id="newMemo" type="text" data-i18n-ph="td.memoPh">
+        </form>
+      </section>
+
+      <!-- タスク編集 -->
+      <div class="overlay" id="editor" hidden>
+        <div class="panel" role="dialog">
+          <h3 data-i18n="td.edit"></h3>
+          <div class="field"><label for="eTitle" data-i18n="td.title"></label><input class="in" id="eTitle" type="text"></div>
+          <div class="field"><label for="eMemo" data-i18n="td.memo"></label><textarea class="in" id="eMemo" rows="4"></textarea></div>
+          <div class="fields2">
+            <div class="field"><span class="lbl" data-i18n="td.dueDate"></span><button type="button" class="fbtn" data-pick="date" data-st="ed"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5.5" width="16" height="14.5" rx="3"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/></svg><span class="fv"></span></button></div>
+            <div class="field"><span class="lbl" data-i18n="td.time"></span><button type="button" class="fbtn" data-pick="time" data-st="ed"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.2 2"/></svg><span class="fv"></span></button></div>
+            <div class="field"><span class="lbl" data-i18n="td.label"></span><button type="button" class="fbtn" data-pick="label" data-st="ed"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 12.2V4.5h7.7l9 9a1.8 1.8 0 0 1 0 2.5l-5.2 5.2a1.8 1.8 0 0 1-2.5 0l-9-9z"/><circle cx="8" cy="9" r="1.2"/></svg><span class="fv"></span></button></div>
+            <div class="field"><span class="lbl" data-i18n="td.pri"></span><button type="button" class="fbtn" data-pick="pri" data-st="ed"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 21V4.5M6 5h11l-2 4 2 4H6"/></svg><span class="fv"></span></button></div>
+          </div>
+          <div class="btns">
+            <button class="pill danger" id="eDel" type="button" data-i18n="td.delete"></button>
+            <span class="sp"></span>
+            <button class="pill" id="eCancel" type="button" data-i18n="td.cancel"></button>
+            <button class="pill primary" id="eSave" type="button" data-i18n="td.save"></button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ラベル追加 -->
+      <div class="overlay" id="labelSheet" hidden>
+        <div class="panel" role="dialog">
+          <h3 data-i18n="td.addLabel"></h3>
+          <form id="labelForm"><input class="in" id="lName" type="text" maxlength="16" data-i18n-ph="td.lblName" autocomplete="off"></form>
+          <div class="sw" id="lColors" role="group"></div>
+          <div class="btns"><button class="pill" id="lCancel" type="button" data-i18n="td.cancel"></button><button class="pill primary" id="lSave" type="button" data-i18n="td.add"></button></div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<div class="pop-layer" id="popLayer" hidden></div>
+
+<script>
+(() => {
+  /* ================= 共通 ================= */
+  const $ = id => document.getElementById(id);
+  const pad = n => String(n).padStart(2, '0');
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const store = {
+    get(k, d){ try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+    set(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
+  };
+  function h(tag, attrs = {}, ...kids){
+    const e = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs)) {
+      if (k === 'class') e.className = v;
+      else if (k === 'text') e.textContent = v;
+      else if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+      else if (v !== false && v != null) e.setAttribute(k, v);
+    }
+    for (const c of kids.flat()) { if (c == null || c === false) continue; e.append(c.nodeType ? c : document.createTextNode(c)); }
+    return e;
+  }
+  const ymd = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  const WDJ = ['日','月','火','水','木','金','土'];
+  const WDS = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+  const WDE = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+  const MONE = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+  const MONS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  const ord = n => { const k = n % 100; if (k >= 11 && k <= 13) return n + 'th'; return n + (['th','st','nd','rd'][n % 10] || 'th'); };
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const DELAY = ms => new Promise(r => setTimeout(r, ms));
+
+  /* ================= 言語 ================= */
+  const I18N = {
+    ja: {
+      'nav.home':'ホーム','nav.clock':'時計','nav.weather':'天気','nav.music':'Apple Musicを開く','nav.todo':'ToDo','nav.lang':'言語を切り替え','nav.theme':'ライト/ダークを切り替え',
+      'w.hourly':'1時間ごと','w.weekly':'週間予報','w.alerts':'注意報・警報','w.today':'今日','w.tomorrow':'明日','w.now':'今',
+      'w.high':'最高','w.low':'最低','w.feels':'体感','w.pop':'降水確率','w.wind':'風','w.updated':'更新',
+      'w.sun':'日の出・日の入り','w.sunrise':'日の出','w.sunset':'日の入り','w.uv':'紫外線指数','w.uvmax':'今日の最大','w.nodata':'データなし',
+      'w.hum':'湿度','w.dew':'露点','w.pres':'気圧','w.pLow':'低め','w.pMid':'標準','w.pHigh':'高め',
+      'uv.0':'弱い','uv.1':'中程度','uv.2':'強い','uv.3':'非常に強い','uv.4':'極端に強い',
+      'w.loading':'読み込み中…','w.err':'天気を取得できませんでした。<br>ネットワークを確認してください。','w.errHome':'天気を取得できませんでした','w.retry':'再試行',
+      'w.changeLoc':'場所を変更','w.locPh':'都市名で検索(例: 札幌)','w.search':'検索','w.geo':'現在地を使う','w.close':'閉じる',
+      'w.searching':'検索中…','w.notFound':'見つかりませんでした。別の名前で試してください。','w.searchErr':'検索できませんでした。ネットワークを確認してください。',
+      'w.geoNo':'この端末では現在地を使えません。','w.geoing':'現在地を取得中…','w.geoErr':'現在地を取得できませんでした。位置情報の許可を確認してください。','w.here':'現在地',
+      'al.checking':'確認中…','al.unsup':'注意報・警報は日本国内のみ対応しています','al.err':'気象庁の情報を取得できませんでした','al.none':'発表されている注意報・警報はありません',
+      'al.scope':o => `${o}の発表(気象庁)`,'al.b1':'注意報','al.b2':'警報','al.b3':'特別警報',
+      'c.clear':'快晴','c.mostly':'晴れ','c.partly':'晴れ時々くもり','c.cloudy':'くもり','c.fog':'霧','c.drizzle':'霧雨','c.rain':'雨','c.snow':'雪','c.showers':'にわか雨','c.thunder':'雷雨','c.unknown':'—',
+      'td.open':'未完了','td.today':'今日','td.overdue':'期限切れ','td.done':'完了済み','td.all':'すべて','td.yesterday':'昨日','td.labels':'ラベル','td.addLabel':'ラベルを追加',
+      'td.newPh':'新しいタスク','td.memoPh':'メモ(任意)','td.date':'日付','td.time':'時刻','td.label':'ラベル','td.pri':'優先度',
+      'td.sortDue':'期限','td.sortPri':'優先度','td.sortNew':'作成順','td.clearDone':'完了済みを削除','td.edit':'タスクを編集','td.title':'タイトル','td.memo':'メモ','td.dueDate':'期限の日付',
+      'td.delete':'削除','td.cancel':'キャンセル','td.save':'保存','td.ok':'完了','td.clear':'クリア','td.todayBtn':'今日','td.lblName':'ラベル名','td.add':'追加',
+      'td.noLabel':'ラベルなし','pri.0':'なし','pri.1':'低','pri.2':'中','pri.3':'高',
+      'td.empty':'タスクはありません。下の欄から追加できます。','td.emptyDone':'完了したタスクはまだありません。','td.homeEmpty':'タスクはありません','td.homeAllDone':'すべて完了しました',
+      'td.count':n => `${n}件`,'td.remain':(n, o) => `残り ${n}件${o ? `(期限切れ ${o})` : ''}`,'td.delLbl':n => `ラベル「${n}」を削除`,'td.delArm':'削除',
+      'lbl.class':'授業','lbl.research':'研究','lbl.personal':'個人',
+    },
+    en: {
+      'nav.home':'Home','nav.clock':'Clock','nav.weather':'Weather','nav.music':'Open Apple Music','nav.todo':'To-do','nav.lang':'Switch language','nav.theme':'Switch light / dark',
+      'w.hourly':'Hourly','w.weekly':'7-day forecast','w.alerts':'Weather alerts','w.today':'Today','w.tomorrow':'Tomorrow','w.now':'Now',
+      'w.high':'High','w.low':'Low','w.feels':'Feels like','w.pop':'Precipitation','w.wind':'Wind','w.updated':'Updated',
+      'w.sun':'Sunrise & sunset','w.sunrise':'Sunrise','w.sunset':'Sunset','w.uv':'UV index','w.uvmax':"Today's max",'w.nodata':'No data',
+      'w.hum':'Humidity','w.dew':'Dew point','w.pres':'Pressure','w.pLow':'Low','w.pMid':'Normal','w.pHigh':'High',
+      'uv.0':'Low','uv.1':'Moderate','uv.2':'High','uv.3':'Very high','uv.4':'Extreme',
+      'w.loading':'Loading…','w.err':"Couldn't load the weather.<br>Check your connection.",'w.errHome':"Couldn't load the weather",'w.retry':'Retry',
+      'w.changeLoc':'Change location','w.locPh':'Search a city (e.g. Sapporo)','w.search':'Search','w.geo':'Use current location','w.close':'Close',
+      'w.searching':'Searching…','w.notFound':'No match found. Try another name.','w.searchErr':"Couldn't search. Check your connection.",
+      'w.geoNo':'Location is not available on this device.','w.geoing':'Getting your location…','w.geoErr':"Couldn't get your location. Check the permission.",'w.here':'Current location',
+      'al.checking':'Checking…','al.unsup':'Alerts are available in Japan only','al.err':"Couldn't load JMA alerts",'al.none':'No active advisories or warnings',
+      'al.scope':o => `JMA · ${o}`,'al.b1':'Advisory','al.b2':'Warning','al.b3':'Emergency',
+      'c.clear':'Clear','c.mostly':'Mostly clear','c.partly':'Partly cloudy','c.cloudy':'Cloudy','c.fog':'Fog','c.drizzle':'Drizzle','c.rain':'Rain','c.snow':'Snow','c.showers':'Showers','c.thunder':'Thunderstorm','c.unknown':'—',
+      'td.open':'Open','td.today':'Today','td.overdue':'Overdue','td.done':'Completed','td.all':'All','td.yesterday':'Yesterday','td.labels':'Labels','td.addLabel':'Add label',
+      'td.newPh':'New task','td.memoPh':'Notes (optional)','td.date':'Date','td.time':'Time','td.label':'Label','td.pri':'Priority',
+      'td.sortDue':'Due','td.sortPri':'Priority','td.sortNew':'Newest','td.clearDone':'Delete completed','td.edit':'Edit task','td.title':'Title','td.memo':'Notes','td.dueDate':'Due date',
+      'td.delete':'Delete','td.cancel':'Cancel','td.save':'Save','td.ok':'Done','td.clear':'Clear','td.todayBtn':'Today','td.lblName':'Label name','td.add':'Add',
+      'td.noLabel':'No label','pri.0':'None','pri.1':'Low','pri.2':'Medium','pri.3':'High',
+      'td.empty':'No tasks yet. Add one below.','td.emptyDone':'Nothing completed yet.','td.homeEmpty':'No tasks','td.homeAllDone':'All done',
+      'td.count':n => `${n} ${n === 1 ? 'task' : 'tasks'}`,'td.remain':(n, o) => `${n} left${o ? ` (${o} overdue)` : ''}`,'td.delLbl':n => `Delete label "${n}"`,'td.delArm':'Delete',
+      'lbl.class':'Class','lbl.research':'Research','lbl.personal':'Personal',
+    }
+  };
+  let lang = store.get('dash.lang', null);
+  if (lang !== 'ja' && lang !== 'en') lang = (navigator.language || 'ja').toLowerCase().startsWith('ja') ? 'ja' : 'en';
+  const t = (k, ...a) => { const v = I18N[lang][k] ?? I18N.ja[k] ?? k; return typeof v === 'function' ? v(...a) : v; };
+
+  function applyStaticLang(){
+    document.documentElement.lang = lang;
+    document.querySelectorAll('[data-i18n]').forEach(el => { el.textContent = t(el.dataset.i18n); });
+    document.querySelectorAll('[data-i18n-ph]').forEach(el => { el.placeholder = t(el.dataset.i18nPh); });
+    document.querySelectorAll('[data-i18n-aria]').forEach(el => { const s = t(el.dataset.i18nAria); el.setAttribute('aria-label', s); el.setAttribute('title', s); });
+    $('langIc').textContent = lang === 'ja' ? 'JA' : 'EN';
+    document.title = lang === 'ja' ? 'ダッシュボード' : 'Dashboard';
+  }
+
+  /* ================= テーマ(波紋で切り替え) ================= */
+  let themePref = document.documentElement.dataset.eff === 'dark' ? 'dark' : 'light';
+  function applyTheme(){
+    document.documentElement.dataset.eff = themePref;
+    $('themeColor').setAttribute('content', themePref === 'dark' ? '#09090b' : '#eef0f4');
+    $('themeBtn').dataset.pref = themePref;
+  }
+  async function switchTheme(btn){
+    const next = themePref === 'dark' ? 'light' : 'dark';
+    const r = btn.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+    const end = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+    const commit = () => { themePref = next; store.set('dash.theme', themePref); applyTheme(); };
+    btn.classList.remove('spin'); void btn.offsetWidth; btn.classList.add('spin');
+    const root = document.documentElement;
+    if (reduce) { commit(); return; }
+    root.classList.add('no-tr');
+    if (document.startViewTransition) {
+      try {
+        const vt = document.startViewTransition(commit);
+        await vt.ready;
+        root.animate({ clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${end}px at ${x}px ${y}px)`] },
+          { duration: 850, easing: 'cubic-bezier(.45,.05,.2,1)', pseudoElement: '::view-transition-new(root)' });
+        await vt.finished;
+      } catch { commit(); }
+    } else {
+      // 代替: 新しい背景色の円が広がってから切り替える
+      const bg = next === 'dark' ? '#09090b' : '#eef0f4';
+      if (!Element.prototype.animate) { commit(); root.classList.remove('no-tr'); return; }
+      const ov = h('div', { class: 'ripple' });
+      ov.style.background = bg;
+      ov.style.clipPath = `circle(0px at ${x}px ${y}px)`;
+      document.body.append(ov);
+      const a = ov.animate({ clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${end}px at ${x}px ${y}px)`] }, { duration: 650, easing: 'cubic-bezier(.45,.05,.2,1)', fill: 'forwards' });
+      await a.finished.catch(() => {});
+      commit();
+      await ov.animate({ opacity: [1, 0] }, { duration: 320, fill: 'forwards' }).finished.catch(() => {});
+      ov.remove();
+    }
+    root.classList.remove('no-tr');
+  }
+  $('themeBtn').addEventListener('click', e => switchTheme(e.currentTarget));
+  applyTheme();
+
+  /* ================= 動くガラス(インジケーター) ================= */
+  const sliders = [];
+  function makeGlass(container, getActive, opts = {}){
+    const ind = h('i', { class: 'glass-ind' + (opts.soft ? ' soft' : ''), 'aria-hidden': 'true' });
+    if (opts.radius) ind.style.setProperty('--gr', opts.radius);
+    container.prepend(ind);
+    const s = { container, ind, getActive, last: null };
+    sliders.push(s);
+    return s;
+  }
+  function glassRect(s){
+    const a = s.getActive();
+    if (!a || !a.isConnected || !a.offsetParent) return null;
+    const c = s.container.getBoundingClientRect(), r = a.getBoundingClientRect();
+    return { l: r.left - c.left + s.container.scrollLeft, t: r.top - c.top + s.container.scrollTop, w: r.width, h: r.height };
+  }
+  function placeGlass(s, animate){
+    const n = glassRect(s), ind = s.ind;
+    if (!n) { ind.style.opacity = '0'; s.last = null; return; }
+    ind.style.opacity = '1';
+    const set = r => { ind.style.left = r.l + 'px'; ind.style.top = r.t + 'px'; ind.style.width = r.w + 'px'; ind.style.height = r.h + 'px'; };
+    const o = s.last;
+    s.last = n;
+    if (!animate || reduce || !o || !ind.animate || (o.l === n.l && o.t === n.t && o.w === n.w && o.h === n.h)) {
+      if (ind.getAnimations) ind.getAnimations().forEach(a => a.cancel());
+      set(n); return;
+    }
+    // 形は変えず、ガラスのレンズが少し浮き上がりながら滑って移動する
+    const fr = r => ({ left: r.l + 'px', top: r.t + 'px', width: r.w + 'px', height: r.h + 'px' });
+    set(n);
+    ind.animate([
+      { ...fr(o), transform: 'scale(1)' },
+      { transform: 'scale(1.12)', offset: .4 },
+      { ...fr(n), transform: 'scale(1)' }
+    ], { duration: 640, easing: 'cubic-bezier(.34,1.2,.5,1)' });
+  }
+  const placeAllGlass = animate => sliders.forEach(s => placeGlass(s, animate));
+  const glassRail = makeGlass($('railNav'), () => $('railNav').querySelector('.nav.active'));
+  const glassFmt = makeGlass($('fmtSeg'), () => $('fmtSeg').querySelector('[aria-pressed="true"]'), { soft: true, radius: '999px' });
+  const glassSort = makeGlass($('sortSeg'), () => $('sortSeg').querySelector('[aria-pressed="true"]'), { soft: true, radius: '999px' });
+  const glassTf = makeGlass($('tfNav'), () => $('tfNav').querySelector('.tf-item.active'), { radius: '14px' });
+  window.addEventListener('resize', () => placeAllGlass(false));
+
+  /* ================= 画面切替 ================= */
+  const VIEWS = ['home', 'clock', 'weather', 'todo'];
+  let view = 'home';
+  function go(v){
+    if (!VIEWS.includes(v)) v = 'home';
+    view = v;
+    document.querySelectorAll('.view').forEach(el => el.classList.toggle('active', el.id === 'v-' + v));
+    document.querySelectorAll('.nav[data-view]').forEach(b => {
+      const on = b.dataset.view === v;
+      b.classList.toggle('active', on);
+      on ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current');
+    });
+    placeGlass(glassRail, true);
+    requestAnimationFrame(() => placeAllGlass(false));
+    setTimeout(() => placeAllGlass(false), 760);
+    closePop(true);
+    try { history.replaceState(null, '', '#' + v); } catch {}
+  }
+  document.querySelectorAll('.nav[data-view]').forEach(b => b.addEventListener('click', () => go(b.dataset.view)));
+  document.querySelectorAll('[data-go]').forEach(el => {
+    el.addEventListener('click', e => { e.stopPropagation(); go(el.dataset.go); });
+    if (el.tagName !== 'BUTTON') el.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(el.dataset.go); } });
+  });
+  window.addEventListener('hashchange', () => go(location.hash.slice(1)));
+  document.querySelectorAll('.view').forEach(v => [...v.querySelectorAll('.card')].forEach((c, i) => c.style.setProperty('--i', i)));
+
+  // ガラスの光がポインタをなめらかに追う(カードを出入りしても途切れない)
+  const hl = new Map(); let hlRaf = 0;
+  function hlStep(){
+    let busy = false;
+    for (const [c, st] of [...hl]) {
+      st.x += (st.tx - st.x) * .22; st.y += (st.ty - st.y) * .22; st.a += (st.ta - st.a) * .16;
+      c.style.setProperty('--mx', st.x.toFixed(1) + 'px'); c.style.setProperty('--my', st.y.toFixed(1) + 'px'); c.style.setProperty('--hl', st.a.toFixed(3));
+      const moving = Math.abs(st.tx - st.x) > .4 || Math.abs(st.ty - st.y) > .4 || Math.abs(st.ta - st.a) > .01;
+      if (moving) busy = true;
+      else if (st.ta === 0) { hl.delete(c); c.style.removeProperty('--hl'); }
+    }
+    hlRaf = busy ? requestAnimationFrame(hlStep) : 0;
+  }
+  document.addEventListener('pointermove', e => {
+    if (e.pointerType === 'touch') return;
+    const c = e.target.closest && e.target.closest('.card');
+    for (const [k, st] of hl) if (k !== c) st.ta = 0;
+    if (c) {
+      const r = c.getBoundingClientRect();
+      let st = hl.get(c);
+      if (!st) { st = { x: e.clientX - r.left, y: e.clientY - r.top, tx: 0, ty: 0, a: 0, ta: 1 }; hl.set(c, st); }
+      st.tx = e.clientX - r.left; st.ty = e.clientY - r.top; st.ta = 1;
+    }
+    if (!hlRaf && hl.size) hlRaf = requestAnimationFrame(hlStep);
+  }, { passive: true });
+  document.addEventListener('pointerleave', () => { for (const st of hl.values()) st.ta = 0; if (!hlRaf && hl.size) hlRaf = requestAnimationFrame(hlStep); });
+
+  /* ================= オーバーレイ(閉じるアニメーション付き) ================= */
+  function showOverlay(el){ el.classList.remove('closing'); el.hidden = false; }
+  function hideOverlay(el, after){
+    if (el.hidden || el.classList.contains('closing')) return;
+    el.classList.add('closing');
+    setTimeout(() => { el.hidden = true; el.classList.remove('closing'); after && after(); }, reduce ? 0 : 270);
+  }
+
+  /* ================= ポップオーバー ================= */
+  let pop = null;
+  function closePop(instant){
+    if (!pop) return;
+    const { el, layer } = pop; pop = null;
+    const done = () => { if (pop) return; layer.hidden = true; layer.textContent = ''; };
+    if (instant || reduce) { done(); return; }
+    el.classList.add('closing'); setTimeout(done, 210);
+  }
+  function openPop(anchor, content, width){
+    closePop(true);
+    const layer = $('popLayer');
+    layer.textContent = ''; layer.hidden = false;
+    const el = h('div', { class: 'pop' }, content);
+    el.style.width = width + 'px'; el.style.visibility = 'hidden';
+    layer.append(el);
+    const a = anchor.getBoundingClientRect(), pw = el.offsetWidth, ph = el.offsetHeight;
+    const left = Math.min(Math.max(12, a.left + a.width / 2 - pw / 2), innerWidth - pw - 12);
+    let top = a.top - ph - 12, up = true;
+    if (top < 12) { top = a.bottom + 12; up = false; }
+    if (top + ph > innerHeight - 12) top = Math.max(12, innerHeight - ph - 12);
+    el.style.left = left + 'px'; el.style.top = top + 'px';
+    el.style.transformOrigin = `${a.left + a.width / 2 - left}px ${up ? '100%' : '0%'}`;
+    el.style.visibility = '';
+    pop = { el, layer };
+  }
+  $('popLayer').addEventListener('click', e => { if (e.target === $('popLayer')) closePop(); });
+
+  function makeWheel(items, value, onChange, cls = ''){
+    const ITEM = 44;
+    const el = h('div', { class: 'wheel ' + cls });
+    const track = h('div', { class: 'wheel-track', role: 'listbox' });
+    el.append(h('div', { class: 'wheel-band' }), track);
+    let idx = Math.max(0, items.findIndex(i => i.value === value)), lock = true, timer = 0;
+    const nodes = items.map((it, i) => {
+      const n = h('div', { class: 'wheel-item', role: 'option', onclick: () => go2(i, true) });
+      if (it.dot) { const d = h('i'); d.style.background = it.dot; n.append(d); }
+      if (it.pm) n.append(h('span', { class: 'pm', text: it.pm }));
+      n.append(h('span', { text: it.label }));
+      track.append(n); return n;
+    });
+    function paint(){
+      const p = track.scrollTop / ITEM;
+      nodes.forEach((n, i) => {
+        const dd = Math.abs(i - p);
+        n.style.opacity = String(Math.max(.2, 1 - dd * .3));
+        n.style.transform = `scale(${Math.max(.8, 1 - dd * .09)})`;
+        n.classList.toggle('on', Math.round(p) === i);
+      });
+    }
+    function go2(i, smooth){ if (track.scrollTo) track.scrollTo({ top: i * ITEM, behavior: smooth && !reduce ? 'smooth' : 'auto' }); else track.scrollTop = i * ITEM; }
+    track.addEventListener('scroll', () => {
+      paint();
+      if (lock) return;
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        const i = Math.min(items.length - 1, Math.max(0, Math.round(track.scrollTop / ITEM)));
+        if (i !== idx) { idx = i; onChange(items[i].value); }
+      }, 90);
+    }, { passive: true });
+    el.init = () => { track.scrollTop = idx * ITEM; paint(); setTimeout(() => { lock = false; }, 80); };
+    el.current = () => items[idx].value;
+    return el;
+  }
+
+  function buildCalendar(value, onPick){
+    const sel = value || '';
+    let cur = sel ? new Date(sel + 'T00:00:00') : new Date();
+    cur = new Date(cur.getFullYear(), cur.getMonth(), 1);
+    const title = h('div', { class: 'cal-title' });
+    const grid = h('div', { class: 'cal-grid' });
+    const chev = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
+    const prev = h('button', { type: 'button', class: 'cal-nav', 'aria-label': 'Previous month', onclick: () => move(-1) });
+    const next = h('button', { type: 'button', class: 'cal-nav', 'aria-label': 'Next month', onclick: () => move(1) });
+    prev.innerHTML = chev('M15 5l-7 7 7 7'); next.innerHTML = chev('M9 5l7 7-7 7');
+    const wd = h('div', { class: 'cal-wd' }, (lang === 'ja' ? WDJ : ['Su','Mo','Tu','We','Th','Fr','Sa']).map(x => h('span', { text: x })));
+    function move(d){ cur = new Date(cur.getFullYear(), cur.getMonth() + d, 1); draw(d); }
+    function draw(dir){
+      title.textContent = lang === 'ja' ? `${cur.getFullYear()}年${cur.getMonth() + 1}月` : `${MONE[cur.getMonth()]} ${cur.getFullYear()}`;
+      grid.textContent = '';
+      const start = new Date(cur.getFullYear(), cur.getMonth(), 1 - cur.getDay()), td = ymd(new Date());
+      for (let i = 0; i < 42; i++) {
+        const d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i), key = ymd(d);
+        grid.append(h('button', { type: 'button', class: 'cal-d' + (d.getMonth() !== cur.getMonth() ? ' out' : '') + (key === td ? ' today' : '') + (key === sel ? ' sel' : ''), text: String(d.getDate()), onclick: () => onPick(key) }));
+      }
+      grid.classList.remove('l', 'r'); void grid.offsetWidth;
+      if (dir) grid.classList.add(dir > 0 ? 'r' : 'l');
+    }
+    draw(0);
+    return h('div', {},
+      h('div', { class: 'cal-head' }, prev, title, next), wd, grid,
+      h('div', { class: 'pop-foot' },
+        h('button', { type: 'button', class: 'link', text: t('td.clear'), onclick: () => onPick('') }),
+        h('button', { type: 'button', class: 'link', text: t('td.todayBtn'), onclick: () => onPick(ymd(new Date())) })));
+  }
+
+  /* ================= ToDo 状態(ピッカーから使う) ================= */
+  const LABEL_COLORS = ['#ff453a','#ff9f0a','#ffd60a','#30d158','#5ac8fa','#0a84ff','#bf5af2','#ff375f'];
+  let labels = store.get('dash.labels', null);
+  if (!Array.isArray(labels)) labels = [
+    { id: 'l1', name: '授業', key: 'class', color: '#0a84ff' },
+    { id: 'l2', name: '研究', key: 'research', color: '#bf5af2' },
+    { id: 'l3', name: '個人', key: 'personal', color: '#30d158' }
+  ];
+  labels.forEach(l => { if (!l.key) { if (l.id === 'l1' && l.name === '授業') l.key = 'class'; if (l.id === 'l2' && l.name === '研究') l.key = 'research'; if (l.id === 'l3' && l.name === '個人') l.key = 'personal'; } });
+  const labelOf = id => labels.find(l => l.id === id);
+  const lname = l => l.key ? t('lbl.' + l.key) : l.name;
+  const comp = { date: '', time: '', label: '', pri: 0 };
+  const ed = { date: '', time: '', label: '', pri: 0 };
+  const stOf = { comp, ed };
+  const PRI_MARK = ['', '!', '!!', '!!!'];
+
+  function dueStr(date, time){
+    if (!date) return '';
+    const n = new Date(); n.setHours(0, 0, 0, 0);
+    const d = new Date(date + 'T00:00:00');
+    const diff = Math.round((d - n) / 86400000);
+    let s = diff === 0 ? t('td.today') : diff === 1 ? t('w.tomorrow') : diff === -1 ? t('td.yesterday')
+      : (lang === 'ja' ? `${d.getMonth() + 1}/${d.getDate()}(${WDJ[d.getDay()]})` : `${WDS[d.getDay()]}, ${MONS[d.getMonth()]} ${d.getDate()}`);
+    if (time) s += ' ' + time;
+    return s;
+  }
+  const fields = [];
+  function fieldText(kind, st){
+    if (kind === 'date') return st.date ? dueStr(st.date, '') : t('td.date');
+    if (kind === 'time') return st.time || t('td.time');
+    if (kind === 'label') { const l = labelOf(st.label); return l ? lname(l) : t('td.label'); }
+    return st.pri ? t('pri.' + st.pri) : t('td.pri');
+  }
+  function fieldSet(kind, st){ return kind === 'date' ? !!st.date : kind === 'time' ? !!st.time : kind === 'label' ? !!labelOf(st.label) : !!st.pri; }
+  function refreshFields(){
+    for (const f of fields) {
+      f.btn.querySelector('.fv').textContent = fieldText(f.kind, f.st);
+      f.btn.classList.toggle('set', fieldSet(f.kind, f.st));
+    }
+  }
+  document.querySelectorAll('[data-pick]').forEach(btn => {
+    const f = { btn, kind: btn.dataset.pick, st: stOf[btn.dataset.st] };
+    fields.push(f);
+    btn.addEventListener('click', () => openPicker(f));
+  });
+  function openPicker({ btn, kind, st }){
+    if (pop && pop.anchor === btn) { closePop(); return; }
+    let content, width = 300; const wheels = [];
+    if (kind === 'date') {
+      width = 334;
+      content = buildCalendar(st.date, v => { st.date = v; if (!v) st.time = ''; refreshFields(); closePop(); });
+    } else if (kind === 'time') {
+      width = 268;
+      const now = new Date();
+      let [hh, mm] = st.time ? st.time.split(':').map(Number) : [now.getHours(), now.getMinutes()];
+      const commit = () => { st.time = `${pad(hh)}:${pad(mm)}`; if (!st.date) st.date = ymd(new Date()); refreshFields(); };
+      const wh = makeWheel(Array.from({ length: 24 }, (_, i) => ({ value: i, label: pad(i) })), hh, v => { hh = v; commit(); });
+      const wm = makeWheel(Array.from({ length: 60 }, (_, i) => ({ value: i, label: pad(i) })), mm, v => { mm = v; commit(); });
+      wheels.push(wh, wm);
+      content = h('div', {}, h('div', { class: 'wheels' }, wh, h('span', { class: 'sep', text: ':' }), wm),
+        h('div', { class: 'pop-foot' },
+          h('button', { type: 'button', class: 'link', text: t('td.clear'), onclick: () => { st.time = ''; refreshFields(); closePop(); } }),
+          h('button', { type: 'button', class: 'link', text: t('td.ok'), onclick: () => { if (!st.time) commit(); closePop(); } })));
+    } else if (kind === 'label') {
+      width = 262;
+      const items = [{ value: '', label: t('td.noLabel') }, ...labels.map(l => ({ value: l.id, label: lname(l), dot: l.color }))];
+      const w = makeWheel(items, st.label, v => { st.label = v; refreshFields(); }, 'wide');
+      wheels.push(w);
+      content = h('div', {}, h('div', { class: 'wheels' }, w), h('div', { class: 'pop-foot' }, h('span'), h('button', { type: 'button', class: 'link', text: t('td.ok'), onclick: closePop })));
+    } else {
+      width = 262;
+      const items = [0, 1, 2, 3].map(i => ({ value: i, label: t('pri.' + i), pm: PRI_MARK[i] }));
+      const w = makeWheel(items, st.pri, v => { st.pri = v; refreshFields(); }, 'wide');
+      wheels.push(w);
+      content = h('div', {}, h('div', { class: 'wheels' }, w), h('div', { class: 'pop-foot' }, h('span'), h('button', { type: 'button', class: 'link', text: t('td.ok'), onclick: closePop })));
+    }
+    openPop(btn, content, width);
+    pop.anchor = btn;
+    requestAnimationFrame(() => wheels.forEach(w => w.init()));
+  }
+
+  /* ================= フリップ時計 ================= */
+  function makeFlipCard(){
+    const el = h('div', { class: 'flip' });
+    el.innerHTML = '<div class="half top"><span></span></div><div class="half bottom"><span></span></div><div class="leaf top"><span></span></div><div class="leaf bottom"><span></span></div>';
+    const sp = el.querySelectorAll('span');
+    const o = h('div', { class: 'fo' }); el.append(o);
+    return { el, o, topNew: sp[0], botOld: sp[1], leafOld: sp[2], leafNew: sp[3], v: null, t: 0 };
+  }
+  function setDigit(d, v){
+    if (d.v === v) return;
+    if (d.v == null || reduce || document.hidden) {
+      d.topNew.textContent = d.botOld.textContent = d.leafOld.textContent = d.leafNew.textContent = v;
+      d.v = v; return;
+    }
+    d.topNew.textContent = v;
+    d.leafOld.textContent = d.v;
+    d.leafNew.textContent = v;
+    d.v = v;
+    d.el.classList.remove('go'); void d.el.offsetWidth; d.el.classList.add('go');
+    clearTimeout(d.t);
+    d.t = setTimeout(() => { d.botOld.textContent = v; d.el.classList.remove('go'); }, 640);
+  }
+  function makeFlipClock(host){
+    host.classList.add('fc');
+    const hr = makeFlipCard(), mn = makeFlipCard();
+    const date = h('span', { class: 'd' }), ampm = h('span', { class: 'ap' });
+    const wd = h('span', { class: 'd' }), sec = h('span', { class: 'sc' });
+    hr.o.append(date, ampm); mn.o.append(wd, sec);
+    host.append(hr.el, mn.el);
+    host.setAttribute('role', 'timer');
+    return { hr, mn, date, ampm, wd, sec, host };
+  }
+  const flips = [makeFlipClock($('hFlip')), makeFlipClock($('cFlip'))];
+  let h12 = store.get('dash.h12', false);
+  function applyFmt(animate){
+    $('f24').setAttribute('aria-pressed', String(!h12));
+    $('f12').setAttribute('aria-pressed', String(h12));
+    placeGlass(glassFmt, animate);
+  }
+  $('f24').addEventListener('click', () => { h12 = false; store.set('dash.h12', h12); applyFmt(true); tick(); });
+  $('f12').addEventListener('click', () => { h12 = true;  store.set('dash.h12', h12); applyFmt(true); tick(); });
+
+  function tick(){
+    const now = new Date();
+    let hh = now.getHours(); const mm = now.getMinutes(), ss = now.getSeconds();
+    let ap = '';
+    if (h12) { ap = hh >= 12 ? 'PM' : 'AM'; hh = hh % 12 || 12; }
+    // 年月日・曜日は英語表記(カードの上部中央)
+    const dateStr = `${MONE[now.getMonth()]} ${now.getDate()}, ${now.getFullYear()}`;
+    for (const f of flips) {
+      setDigit(f.hr, pad(hh)); setDigit(f.mn, pad(mm));
+      f.date.textContent = dateStr; f.wd.textContent = WDE[now.getDay()];
+      f.ampm.textContent = ap; f.sec.textContent = pad(ss);
+      f.host.setAttribute('aria-label', `${pad(hh)}:${pad(mm)} ${ap}`.trim());
+    }
+  }
+  tick();
+  setInterval(tick, 500);
+
+  /* ================= 天気アイコン(独自デザイン) ================= */
+const wiCloud = c => `<g fill="${c}"><circle cx="23" cy="36" r="9"/><circle cx="35" cy="29" r="13"/><circle cx="47" cy="37" r="8"/><rect x="14" y="36" width="41" height="14" rx="7"/></g>`;
+  const C = { white: '#ffffff', back: '#c9d1e0', rain: '#aeb9ce', storm: '#7f8ba6' };
+  function wiSun(anim){
+    const spin = anim ? '<animateTransform attributeName="transform" type="rotate" from="0 32 32" to="360 32 32" dur="28s" repeatCount="indefinite"/>' : '';
+    return `<g class="wi-rays" stroke="#ffb400" stroke-width="3.6" stroke-linecap="round" fill="none"><path d="M32 7v6M32 51v6M7 32h6M51 32h6M14.7 14.7l4.2 4.2M45.1 45.1l4.2 4.2M14.7 49.3l4.2-4.2M45.1 18.9l4.2-4.2"/>${spin}</g><circle class="wi-glow" cx="32" cy="32" r="17" fill="#ffb400" opacity=".18"/><circle cx="32" cy="32" r="12.5" fill="#ffb400"/>`;
+  }
+  const wiMoon = () => `<path d="M44 12A21 21 0 1 0 52 44A17 17 0 0 1 44 12Z" fill="#f2d27c"/><g class="wi-star" fill="#f2d27c"><circle cx="49" cy="22" r="2"/><circle cx="54" cy="33" r="1.5"/></g>`;
+  const wiDrops = (n, long) => [22, 31, 40, 49].slice(0, n).map((x, i) => `<path class="wi-drop" style="animation-delay:${i * .22}s" d="M${x} 47l-2.2 ${long ? 9 : 6}" stroke="#4da3ff" stroke-width="3.4" stroke-linecap="round" fill="none"/>`).join('');
+  const wiFlakes = () => [[24, 51], [34, 56], [44, 51]].map(([x, y], i) => `<circle class="wi-flake" style="animation-delay:${i * .4}s" cx="${x}" cy="${y}" r="2.7" fill="#fff" stroke="#8fa7cc" stroke-width="1.2"/>`).join('');
+  function wicon(kind, anim = true){
+    let g = '';
+    switch (kind) {
+      case 'clear-day': g = wiSun(anim); break;
+      case 'clear-night': g = wiMoon(); break;
+      case 'partly-day': g = `<g transform="translate(-1 -3) scale(.74)">${wiSun(anim)}</g><g transform="translate(5 9) scale(.88)">${wiCloud(C.white)}</g>`; break;
+      case 'partly-night': g = `<g transform="translate(-4 -4) scale(.7)">${wiMoon()}</g><g transform="translate(5 9) scale(.88)">${wiCloud(C.white)}</g>`; break;
+      case 'cloudy': g = `<g transform="translate(-7 -6) scale(.8)">${wiCloud(C.back)}</g><g transform="translate(4 4) scale(.92)">${wiCloud(C.white)}</g>`; break;
+      case 'fog': g = `<g transform="translate(0 -8)">${wiCloud(C.white)}</g><g class="wi-fog" stroke="#aab6cc" stroke-width="3.4" stroke-linecap="round" fill="none"><path d="M12 47h40"/><path d="M18 54h34"/><path d="M12 61h26"/></g>`; break;
+      case 'drizzle': g = `<g transform="translate(0 -6)">${wiCloud(C.rain)}</g>${wiDrops(3, false)}`; break;
+      case 'rain': g = `<g transform="translate(0 -6)">${wiCloud(C.rain)}</g>${wiDrops(4, true)}`; break;
+      case 'showers': g = `<g transform="translate(-1 -6) scale(.7)">${wiSun(anim)}</g><g transform="translate(5 1) scale(.88)">${wiCloud(C.rain)}</g>${wiDrops(3, false)}`; break;
+      case 'snow': g = `<g transform="translate(0 -6)">${wiCloud(C.rain)}</g>${wiFlakes()}`; break;
+      case 'thunder': g = `<g transform="translate(0 -7)">${wiCloud(C.storm)}</g><path class="wi-bolt" d="M36 38L26 53H33L30 63L43 46H35.5L40 38Z" fill="#ffc400" stroke="#ffc400" stroke-width="1.5" stroke-linejoin="round"/>`; break;
+      default: g = `<g transform="translate(0 -2)">${wiCloud(C.rain)}</g>`;
+    }
+    return `<svg class="wi k-${kind}${anim ? '' : ' still'}" viewBox="0 0 64 64" aria-hidden="true">${g}</svg>`;
+  }
+  function wcond(c, day = true){
+    if (c === 0) return { k: day ? 'clear-day' : 'clear-night', c: 'clear' };
+    if (c === 1) return { k: day ? 'clear-day' : 'clear-night', c: 'mostly' };
+    if (c === 2) return { k: day ? 'partly-day' : 'partly-night', c: 'partly' };
+    if (c === 3) return { k: 'cloudy', c: 'cloudy' };
+    if (c === 45 || c === 48) return { k: 'fog', c: 'fog' };
+    if ([51, 53, 55, 56, 57].includes(c)) return { k: 'drizzle', c: 'drizzle' };
+    if ([61, 63, 65, 66, 67].includes(c)) return { k: 'rain', c: 'rain' };
+    if ([71, 73, 75, 77, 85, 86].includes(c)) return { k: 'snow', c: 'snow' };
+    if ([80, 81, 82].includes(c)) return { k: day ? 'showers' : 'rain', c: 'showers' };
+    if ([95, 96, 99].includes(c)) return { k: 'thunder', c: 'thunder' };
+    return { k: 'unknown', c: 'unknown' };
+  }
+
+  /* ================= 天気 ================= */
+  const DEFAULT_LOC = { nameJa: '帯広', nameEn: 'Obihiro', lat: 42.9236, lon: 143.1966 };
+  let loc = store.get('dash.loc', DEFAULT_LOC);
+  if (!loc.nameJa) {
+    const nm = loc.name || '帯広';
+    loc = { nameJa: nm, nameEn: nm === '帯広' ? 'Obihiro' : nm === '現在地' ? 'Current location' : nm, lat: loc.lat, lon: loc.lon };
+  }
+  const locName = () => lang === 'ja' ? (loc.nameJa || loc.nameEn) : (loc.nameEn || loc.nameJa);
+  let wdata = null, wstatus = 'loading', lastOk = 0;
+  let alertState = { status: 'loading' };
+  let alertToken = 0;
+
+  const PIN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.1-7-11.5A7 7 0 0 1 19 9.5C19 14.9 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>';
+  const deg = v => (Math.round(v) + '°').replace('-', '−');
+  const isDayHour = hr => hr >= 6 && hr < 18;
+  const hhmm = iso => iso ? iso.slice(11, 16) : '--:--';
+  const hourLabel = hr => lang === 'ja' ? `${hr}時` : `${hr % 12 || 12}${hr < 12 ? 'am' : 'pm'}`;
+  const stampText = () => { if (!lastOk) return ''; const d = new Date(lastOk); return `${t('w.updated')} ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+
+  function hourIndex(){
+    const base = wdata.current.time.slice(0, 13);
+    const i = wdata.hourly.time.findIndex(x => x.slice(0, 13) >= base);
+    return i < 0 ? 0 : i;
+  }
+  function hourItems(count, step){
+    const hr = wdata.hourly, idx = hourIndex();
+    let out = '';
+    for (let i = 0; i < count; i++) {
+      const k = idx + i * step;
+      if (k >= hr.time.length) break;
+      const hour = parseInt(hr.time[k].slice(11, 13), 10);
+      const { k: kind } = wcond(hr.weather_code[k], isDayHour(hour));
+      const pr = hr.precipitation_probability[k];
+      out += `<div class="it" style="--k:${i}"><span class="t">${i === 0 ? t('w.now') : hourLabel(hour)}</span><span class="e">${wicon(kind, false)}</span><span class="v">${deg(hr.temperature_2m[k])}</span><span class="p">${pr > 0 ? pr + '%' : ''}</span></div>`;
+    }
+    return out;
+  }
+  function alertBadge(){
+    if (alertState.status !== 'ok' || !alertState.items.length) return '';
+    const worst = Math.max(...alertState.items.map(i => i.level));
+    return `<span class="badge${worst >= 2 ? ' red' : ''}">${t('al.b' + worst)}</span>`;
+  }
+
+  function renderHomeWeather(){
+    const el = $('hWeather');
+    if (!wdata) {
+      el.innerHTML = `<div class="w-top"><span class="loc-ro">${PIN}<span>${esc(locName())}</span></span></div><div class="msg">${wstatus === 'error' ? esc(t('w.errHome')) : esc(t('w.loading'))}</div>`;
+      return;
+    }
+    const cur = wdata.current, d = wdata.daily;
+    const cd = wcond(cur.weather_code, cur.is_day === 1);
+    el.innerHTML = `
+      <div class="w-top"><span class="loc-ro">${PIN}<span>${esc(locName())}</span></span>${alertBadge()}</div>
+      <div class="w-now">
+        <div class="w-temp">${deg(cur.temperature_2m)}</div>
+        <div class="w-side">
+          <div class="w-desc">${wicon(cd.k, true)}<span>${t('c.' + cd.c)}</span></div>
+          <div class="w-sub">${t('w.high')} ${deg(d.temperature_2m_max[0])}　${t('w.low')} ${deg(d.temperature_2m_min[0])}</div>
+          <div class="w-sub w-feel">${t('w.feels')} ${deg(cur.apparent_temperature)}</div>
+        </div>
+      </div>
+      <div class="strip">${hourItems(6, 1)}</div>`;
+  }
+
+  const dewPoint = (tc, rh) => { const a = 17.62, b = 243.12, g = Math.log(Math.max(rh, 1) / 100) + a * tc / (b + tc); return b * g / (a - g); };
+  const uvLevel = v => v < 3 ? 0 : v < 6 ? 1 : v < 8 ? 2 : v < 11 ? 3 : 4;
+
+  function renderWeatherView(){
+    const hero = $('wHero'), hourly = $('wHourly'), week = $('wWeek');
+    const head = `<div class="row between"><button class="loc" id="locBtn" type="button" aria-label="${esc(t('w.changeLoc'))}">${PIN}<span>${esc(locName())}</span></button><span class="stamp">${esc(stampText())}</span></div>`;
+    if (!wdata) {
+      hero.innerHTML = head + (wstatus === 'error'
+        ? `<div class="msg"><div>${t('w.err')}</div><button class="pill primary" id="retry" type="button">${esc(t('w.retry'))}</button></div>`
+        : `<div class="msg">${esc(t('w.loading'))}</div>`);
+      hourly.innerHTML = `<span class="title">${esc(t('w.hourly'))}</span>`;
+      week.innerHTML = `<span class="title">${esc(t('w.weekly'))}</span>`;
+      for (const id of ['tSun', 'tUv', 'tHum', 'tPres']) $(id).innerHTML = '';
+      renderAlerts();
+      return;
+    }
+    const cur = wdata.current, d = wdata.daily;
+    const cd = wcond(cur.weather_code, cur.is_day === 1);
+    hero.innerHTML = head + `
+      <div class="h-main">
+        <div class="w-temp">${deg(cur.temperature_2m)}</div>
+        <div class="w-side">
+          <div class="w-desc">${wicon(cd.k, true)}<span>${t('c.' + cd.c)}</span></div>
+          <div class="w-sub">${t('w.high')} ${deg(d.temperature_2m_max[0])}　${t('w.low')} ${deg(d.temperature_2m_min[0])}</div>
+          <div class="w-sub">${t('w.feels')} ${deg(cur.apparent_temperature)}</div>
+        </div>
+      </div>
+      <div class="hero-foot"><span>${t('w.pop')} ${d.precipitation_probability_max[0] ?? 0}%</span><span>${t('w.wind')} ${Math.round(cur.wind_speed_10m)} m/s</span></div>`;
+
+    hourly.innerHTML = `<span class="title">${esc(t('w.hourly'))}</span><div class="hr">${hourItems(12, 1)}</div>`;
+
+    const mins = d.temperature_2m_min.slice(0, 7), maxs = d.temperature_2m_max.slice(0, 7);
+    const gmin = Math.min(...mins), gmax = Math.max(...maxs), span = Math.max(gmax - gmin, 1);
+    let rows = '';
+    for (let i = 0; i < d.time.length && i < 7; i++) {
+      const { k: kind } = wcond(d.weather_code[i], true);
+      const wd = new Date(d.time[i] + 'T00:00:00').getDay();
+      const day = i === 0 ? t('w.today') : i === 1 ? t('w.tomorrow') : (lang === 'ja' ? WDJ[wd] + '曜' : WDS[wd]);
+      const pr = d.precipitation_probability_max[i];
+      const left = (mins[i] - gmin) / span * 100, width = Math.max((maxs[i] - mins[i]) / span * 100, 4);
+      rows += `<div class="wk-row" style="--k:${i}"><span class="wk-d">${day}</span><span class="wk-e">${wicon(kind, false).replace('class="wi ', 'style="font-size:1.6rem" class="wi ')}</span><span class="wk-p">${pr > 0 ? pr + '%' : ''}</span><div class="wk-r"><span class="lo">${deg(mins[i])}</span><div class="track"><i style="--k:${i};left:${left}%;width:${width}%"></i></div><span class="hi">${deg(maxs[i])}</span></div></div>`;
+    }
+    week.innerHTML = `<span class="title">${esc(t('w.weekly'))}</span><div class="wk">${rows}</div>`;
+
+    // 日の出・日の入り
+    const sr = d.sunrise[0], ss = d.sunset[0];
+    const p = (new Date(cur.time).getTime() - new Date(sr).getTime()) / (new Date(ss).getTime() - new Date(sr).getTime());
+    let sunDot = '';
+    if (p >= 0 && p <= 1) {
+      const th = Math.PI * (1 - p), x = 100 + 86 * Math.cos(th), y = 64 - 56 * Math.sin(th);
+      sunDot = `<circle class="sun-dot" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="11" fill="currentColor" opacity=".2"/><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="6.5" fill="currentColor"/>`;
+    }
+    $('tSun').innerHTML = `<span class="title">${esc(t('w.sun'))}</span>
+      <svg class="sun-svg" viewBox="0 0 200 76" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+        <line x1="6" y1="64" x2="194" y2="64" stroke="currentColor" stroke-opacity=".25" stroke-width="1.5"/>
+        <path d="M14 64 A86 56 0 0 1 186 64" fill="none" stroke="currentColor" stroke-opacity=".35" stroke-width="2" stroke-dasharray="3 5" stroke-linecap="round"/>${sunDot}
+      </svg>
+      <div class="sun-times"><div><span>${t('w.sunrise')}</span> ${hhmm(sr)}</div><div><span>${t('w.sunset')}</span> ${hhmm(ss)}</div></div>`;
+
+    // 紫外線
+    const idx = hourIndex();
+    const uvNow = wdata.hourly.uv_index ? wdata.hourly.uv_index[idx] : null;
+    const uvMax = d.uv_index_max ? d.uv_index_max[0] : null;
+    $('tUv').innerHTML = uvNow == null
+      ? `<span class="title">${esc(t('w.uv'))}</span><div class="tl-s">${t('w.nodata')}</div>`
+      : `<span class="title">${esc(t('w.uv'))}</span><div class="tl-v">${Math.round(uvNow * 10) / 10}<small>${t('uv.' + uvLevel(uvNow))}</small></div>
+        <div class="gauge fill"><b style="width:${Math.min(uvNow / 12, 1) * 100}%"></b></div>
+        <div class="tl-s">${t('w.uvmax')} ${uvMax == null ? '--' : Math.round(uvMax * 10) / 10}</div>`;
+
+    // 湿度
+    const rh = cur.relative_humidity_2m;
+    $('tHum').innerHTML = `<span class="title">${esc(t('w.hum'))}</span><div class="tl-v">${Math.round(rh)}<small>%</small></div>
+      <div class="gauge fill"><b style="width:${Math.min(rh, 100)}%"></b></div>
+      <div class="tl-s">${t('w.dew')} ${deg(dewPoint(cur.temperature_2m, rh))}</div>`;
+
+    // 気圧
+    const pr = cur.pressure_msl;
+    $('tPres').innerHTML = `<span class="title">${esc(t('w.pres'))}</span><div class="tl-v">${Math.round(pr).toLocaleString('en-US')}<small>hPa</small></div>
+      <div class="gauge pr"><i style="left:${Math.max(0, Math.min((pr - 980) / 60, 1)) * 100}%"></i></div>
+      <div class="tl-s">${t(pr < 1009 ? 'w.pLow' : pr > 1022 ? 'w.pHigh' : 'w.pMid')}</div>`;
+    renderAlerts();
+  }
+
+  function renderAlerts(){
+    const el = $('wAlert'), a = alertState;
+    const scope = a.office ? esc(t('al.scope', lang === 'ja' ? a.office.ja : a.office.en)) : '';
+    let body = '';
+    if (a.status === 'loading') body = `<div class="al-ok">${esc(t('al.checking'))}</div>`;
+    else if (a.status === 'unsupported') body = `<div class="al-ok">${esc(t('al.unsup'))}</div>`;
+    else if (a.status === 'error') body = `<div class="al-ok">${esc(t('al.err'))}</div>`;
+    else if (a.status === 'none') body = `<div class="al-ok"><b>✓</b>${esc(t('al.none'))}</div>`;
+    else {
+      const chips = a.items.map((i, n) => `<span class="chip${i.level === 3 ? ' s' : i.level === 2 ? ' w' : ''}" style="animation-delay:${n * 60}ms">${esc(lang === 'ja' ? i.ja : i.en)}</span>`).join('');
+      body = (chips ? `<div class="chips">${chips}</div>` : '') + (lang === 'ja' && a.text ? `<p class="al-text">${esc(a.text)}</p>` : '');
+    }
+    el.innerHTML = `<div class="row between"><span class="title">${esc(t('w.alerts'))}</span><span class="stamp">${scope}</span></div><div class="al-body">${body}</div>`;
+    renderHomeWeather();
+  }
+
+  // 気象庁の府県予報区(代表地点に最も近い区域を使う)
+  const OFFICES = [
+    ['011000','宗谷地方','Soya',45.42,141.68],['012000','上川・留萌地方','Kamikawa & Rumoi',43.77,142.36],['013000','網走・北見・紋別地方','Abashiri, Kitami & Monbetsu',44.02,144.27],
+    ['014030','十勝地方','Tokachi',42.92,143.20],['014100','釧路・根室地方','Kushiro & Nemuro',42.98,144.38],['015000','胆振・日高地方','Iburi & Hidaka',42.32,140.97],
+    ['016000','石狩・空知・後志地方','Ishikari, Sorachi & Shiribeshi',43.06,141.35],['017000','渡島・檜山地方','Oshima & Hiyama',41.77,140.73],
+    ['020000','青森県','Aomori',40.82,140.74],['030000','岩手県','Iwate',39.70,141.15],['040000','宮城県','Miyagi',38.27,140.87],['050000','秋田県','Akita',39.72,140.10],
+    ['060000','山形県','Yamagata',38.24,140.36],['070000','福島県','Fukushima',37.76,140.47],['080000','茨城県','Ibaraki',36.34,140.45],['090000','栃木県','Tochigi',36.57,139.88],
+    ['100000','群馬県','Gunma',36.39,139.06],['110000','埼玉県','Saitama',35.86,139.65],['120000','千葉県','Chiba',35.61,140.12],['130000','東京都','Tokyo',35.69,139.69],
+    ['140000','神奈川県','Kanagawa',35.45,139.64],['150000','新潟県','Niigata',37.90,139.02],['160000','富山県','Toyama',36.70,137.21],['170000','石川県','Ishikawa',36.59,136.63],
+    ['180000','福井県','Fukui',36.07,136.22],['190000','山梨県','Yamanashi',35.66,138.57],['200000','長野県','Nagano',36.65,138.18],['210000','岐阜県','Gifu',35.39,136.72],
+    ['220000','静岡県','Shizuoka',34.98,138.38],['230000','愛知県','Aichi',35.18,136.91],['240000','三重県','Mie',34.73,136.51],['250000','滋賀県','Shiga',35.00,135.87],
+    ['260000','京都府','Kyoto',35.02,135.76],['270000','大阪府','Osaka',34.69,135.52],['280000','兵庫県','Hyogo',34.69,135.18],['290000','奈良県','Nara',34.69,135.83],
+    ['300000','和歌山県','Wakayama',34.23,135.17],['310000','鳥取県','Tottori',35.50,134.24],['320000','島根県','Shimane',35.47,133.05],['330000','岡山県','Okayama',34.66,133.93],
+    ['340000','広島県','Hiroshima',34.40,132.46],['350000','山口県','Yamaguchi',34.19,131.47],['360000','徳島県','Tokushima',34.07,134.56],['370000','香川県','Kagawa',34.34,134.04],
+    ['380000','愛媛県','Ehime',33.84,132.77],['390000','高知県','Kochi',33.56,133.53],['400000','福岡県','Fukuoka',33.61,130.42],['410000','佐賀県','Saga',33.25,130.30],
+    ['420000','長崎県','Nagasaki',32.74,129.87],['430000','熊本県','Kumamoto',32.79,130.74],['440000','大分県','Oita',33.24,131.61],['450000','宮崎県','Miyazaki',31.91,131.42],
+    ['460100','鹿児島県','Kagoshima',31.56,130.56],['460040','奄美地方','Amami',28.38,129.49],['471000','沖縄本島地方','Okinawa Main Island',26.21,127.68],
+    ['472000','大東島地方','Daito Islands',25.85,131.23],['473000','宮古島地方','Miyako Island',24.80,125.28],['474000','八重山地方','Yaeyama',24.34,124.16]
+  ];
+  const WARN = {
+    '32':['暴風雪特別警報','Emergency blizzard warning',3],'33':['大雨特別警報','Emergency heavy rain warning',3],'35':['暴風特別警報','Emergency storm warning',3],'36':['大雪特別警報','Emergency heavy snow warning',3],'37':['波浪特別警報','Emergency high wave warning',3],'38':['高潮特別警報','Emergency storm surge warning',3],
+    '02':['暴風雪警報','Blizzard warning',2],'03':['大雨警報','Heavy rain warning',2],'04':['洪水警報','Flood warning',2],'05':['暴風警報','Storm warning',2],'06':['大雪警報','Heavy snow warning',2],'07':['波浪警報','High wave warning',2],'08':['高潮警報','Storm surge warning',2],
+    '10':['大雨注意報','Heavy rain advisory',1],'12':['大雪注意報','Heavy snow advisory',1],'13':['風雪注意報','Wind & snow advisory',1],'14':['雷注意報','Thunder advisory',1],'15':['強風注意報','Strong wind advisory',1],'16':['波浪注意報','High wave advisory',1],'17':['融雪注意報','Snowmelt advisory',1],
+    '18':['洪水注意報','Flood advisory',1],'19':['高潮注意報','Storm surge advisory',1],'20':['濃霧注意報','Dense fog advisory',1],'21':['乾燥注意報','Dry air advisory',1],'22':['なだれ注意報','Avalanche advisory',1],'23':['低温注意報','Low temperature advisory',1],
+    '24':['霜注意報','Frost advisory',1],'25':['着氷注意報','Icing advisory',1],'26':['着雪注意報','Snow accretion advisory',1],'27':['その他の注意報','Other advisory',1]
+  };
+  function hav(a, b, c, d){
+    const R = 6371, r = Math.PI / 180, dl = (c - a) * r, dn = (d - b) * r;
+    const x = Math.sin(dl / 2) ** 2 + Math.cos(a * r) * Math.cos(c * r) * Math.sin(dn / 2) ** 2;
+    return 2 * R * Math.asin(Math.sqrt(x));
+  }
+  function nearestOffice(lat, lon){
+    let best = null, bd = Infinity;
+    for (const o of OFFICES) { const dd = hav(lat, lon, o[3], o[4]); if (dd < bd) { bd = dd; best = o; } }
+    return bd <= 300 ? best : null;
+  }
+  async function loadAlerts(){
+    const token = ++alertToken;
+    const o = nearestOffice(loc.lat, loc.lon);
+    if (!o) { alertState = { status: 'unsupported' }; renderAlerts(); return; }
+    const office = { ja: o[1], en: o[2] };
+    alertState = { status: 'loading', office }; renderAlerts();
+    try {
+      const r = await fetch(`https://www.jma.go.jp/bosai/warning/data/warning/${o[0]}.json`);
+      if (!r.ok) throw new Error(r.status);
+      const j = await r.json();
+      if (token !== alertToken) return;
+      const found = new Map();
+      for (const ty of (j.areaTypes || [])) for (const a of (ty.areas || [])) for (const w of (a.warnings || [])) {
+        if (!w || w.status === '解除' || !WARN[w.code]) continue;
+        found.set(w.code, { ja: WARN[w.code][0], en: WARN[w.code][1], level: WARN[w.code][2] });
+      }
+      const items = [...found.values()].sort((x, y) => y.level - x.level);
+      const text = (j.headlineText || '').trim();
+      alertState = { status: items.length || text ? 'ok' : 'none', office, items, text };
+    } catch {
+      if (token !== alertToken) return;
+      alertState = { status: 'error', office };
+    }
+    renderAlerts();
+  }
+
+  async function loadWeather(){
+    if (!wdata) { wstatus = 'loading'; renderWeatherView(); renderHomeWeather(); }
+    const url = 'https://api.open-meteo.com/v1/forecast'
+      + `?latitude=${loc.lat}&longitude=${loc.lon}`
+      + '&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,pressure_msl,wind_speed_10m,is_day'
+      + '&hourly=temperature_2m,weather_code,precipitation_probability,uv_index'
+      + '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset,uv_index_max'
+      + '&wind_speed_unit=ms&timezone=auto&forecast_days=7';
+    try {
+      const r = await fetch(url);
+      if (!r.ok) throw new Error(r.status);
+      wdata = await r.json(); wstatus = 'ok'; lastOk = Date.now();
+    } catch {
+      if (!wdata) wstatus = 'error';
+    }
+    renderWeatherView(); renderHomeWeather();
+  }
+  const refreshAll = () => { loadWeather(); loadAlerts(); };
+
+  const locSheet = $('locSheet'), locMsg = $('locMsg');
+  const openLoc = () => { locMsg.textContent = ''; showOverlay(locSheet); setTimeout(() => $('locInput').focus(), 80); };
+  const closeLoc = () => { $('locInput').blur(); hideOverlay(locSheet); };
+  $('v-weather').addEventListener('click', e => {
+    if (e.target.closest('#locBtn')) openLoc();
+    else if (e.target.closest('#retry')) loadWeather();
+  });
+  $('locClose').addEventListener('click', closeLoc);
+  function applyLoc(l){ loc = l; store.set('dash.loc', loc); wdata = null; lastOk = 0; closeLoc(); refreshAll(); }
+  $('locForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    const q = $('locInput').value.trim();
+    if (!q) return;
+    locMsg.textContent = t('w.searching');
+    try {
+      const base = 'https://geocoding-api.open-meteo.com/v1/search?count=1&format=json&name=' + encodeURIComponent(q);
+      const [rj, re] = await Promise.all([fetch(base + '&language=ja'), fetch(base + '&language=en').catch(() => null)]);
+      const j = await rj.json();
+      const hit = j.results && j.results[0];
+      if (!hit) { locMsg.textContent = t('w.notFound'); return; }
+      let nameEn = hit.name;
+      try { const je = re && await re.json(); if (je && je.results && je.results[0]) nameEn = je.results[0].name; } catch {}
+      $('locInput').value = '';
+      applyLoc({ nameJa: hit.name, nameEn, lat: hit.latitude, lon: hit.longitude });
+    } catch { locMsg.textContent = t('w.searchErr'); }
+  });
+  $('geoBtn').addEventListener('click', () => {
+    if (!navigator.geolocation) { locMsg.textContent = t('w.geoNo'); return; }
+    locMsg.textContent = t('w.geoing');
+    navigator.geolocation.getCurrentPosition(
+      p => applyLoc({ nameJa: '現在地', nameEn: 'Current location', lat: p.coords.latitude, lon: p.coords.longitude }),
+      () => { locMsg.textContent = t('w.geoErr'); },
+      { timeout: 10000, maximumAge: 600000 }
+    );
+  });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - lastOk > 10 * 60 * 1000) refreshAll(); });
+
+  /* ================= ToDo ================= */
+  let todos = store.get('dash.todos.v2', null);
+  if (!Array.isArray(todos)) {
+    const old = store.get('dash.todos', []);
+    todos = (Array.isArray(old) ? old : []).map(x => ({ id: x.id, text: x.text, memo: '', label: '', date: '', time: '', pri: 0, done: !!x.done, created: Date.now(), doneAt: x.done ? Date.now() : 0 }));
+  }
+  let filter = 'open';
+  let sortMode = store.get('dash.sort', 'due');
+  const saveTodos = () => store.set('dash.todos.v2', todos);
+  const saveLabels = () => store.set('dash.labels', labels);
+  const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  const today = () => ymd(new Date());
+  const nowHM = () => { const n = new Date(); return pad(n.getHours()) + ':' + pad(n.getMinutes()); };
+  function isOverdue(x){
+    if (x.done || !x.date) return false;
+    const td = today();
+    if (x.date < td) return true;
+    return x.date === td && !!x.time && x.time < nowHM();
+  }
+  const dueKey = x => x.date ? x.date + 'T' + (x.time || '99:99') : '9999';
+  function cmp(a, b){
+    if (sortMode === 'new') return b.created - a.created;
+    if (sortMode === 'pri') return (b.pri - a.pri) || dueKey(a).localeCompare(dueKey(b)) || (a.created - b.created);
+    return dueKey(a).localeCompare(dueKey(b)) || (b.pri - a.pri) || (a.created - b.created);
+  }
+  function inFilter(x, f = filter){
+    if (f === 'all') return true;
+    if (f === 'open') return !x.done;
+    if (f === 'today') return !x.done && x.date === today();
+    if (f === 'overdue') return isOverdue(x);
+    if (f === 'done') return x.done;
+    if (f.startsWith('label:')) return !x.done && x.label === f.slice(6);
+    return true;
+  }
+  function visible(){
+    const list = todos.filter(x => inFilter(x));
+    if (filter === 'done') return list.sort((a, b) => b.doneAt - a.doneAt);
+    if (filter === 'all') return [...list.filter(x => !x.done).sort(cmp), ...list.filter(x => x.done).sort((a, b) => b.doneAt - a.doneAt)];
+    return list.sort(cmp);
+  }
+
+  const ICON = {
+    open: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/></svg>',
+    all: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>',
+    today: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5.5" width="16" height="14.5" rx="3"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/></svg>',
+    overdue: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4 21 19H3z"/><path d="M12 10v4M12 16.6v.1"/></svg>',
+    done: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M8 12.3l2.8 2.8L16 9.5"/></svg>'
+  };
+  const FILTER_KEYS = ['open', 'today', 'overdue', 'done', 'all'];
+  const countFor = key => key === 'all' ? todos.length : todos.filter(x => inFilter(x, key)).length;
+  const clearNav = nav => [...nav.children].forEach(c => { if (!c.classList.contains('glass-ind')) c.remove(); });
+
+  function renderNav(){
+    const nav = $('tfNav'); clearNav(nav);
+    for (const key of FILTER_KEYS) {
+      const b = h('button', { class: 'tf-item' + (filter === key ? ' active' : ''), type: 'button', onclick: () => { filter = key; renderTodoView(true); } });
+      b.innerHTML = ICON[key];
+      b.append(h('span', { class: 'nm', text: t('td.' + key) }), h('span', { class: 'n', text: String(countFor(key)) }));
+      nav.append(b);
+    }
+    const plus = h('button', { type: 'button', 'aria-label': t('td.addLabel'), onclick: openLabelSheet });
+    plus.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
+    nav.append(h('div', { class: 'tf-sep' }, h('span', { text: t('td.labels') }), plus));
+    for (const l of labels) {
+      const key = 'label:' + l.id;
+      const b = h('button', { class: 'tf-item' + (filter === key ? ' active' : ''), type: 'button', onclick: () => { filter = key; renderTodoView(true); } });
+      const dot = h('i', { class: 'dot' }); dot.style.background = l.color;
+      b.append(dot, h('span', { class: 'nm', text: lname(l) }), h('span', { class: 'n', text: String(todos.filter(x => !x.done && x.label === l.id).length) }));
+      let armed = 0;
+      const del = h('button', { class: 'lbl-del', type: 'button', 'aria-label': t('td.delLbl', lname(l)), text: '×' });
+      del.addEventListener('click', () => {
+        if (!armed) { armed = 1; del.classList.add('armed'); del.textContent = t('td.delArm'); setTimeout(() => { armed = 0; del.classList.remove('armed'); del.textContent = '×'; }, 2500); return; }
+        labels = labels.filter(x => x.id !== l.id);
+        todos.forEach(x => { if (x.label === l.id) x.label = ''; });
+        if (comp.label === l.id) comp.label = '';
+        if (filter === key) filter = 'open';
+        saveLabels(); saveTodos(); renderTodoView(true);
+      });
+      nav.append(h('div', { class: 'tf-lbl' }, b, del));
+    }
+  }
+
+  const CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+  function renderList(){
+    const ul = $('tlist'); ul.textContent = '';
+    const list = visible();
+    if (!list.length) ul.append(h('li', { class: 'empty', style: 'display:block;border:0', text: filter === 'done' ? t('td.emptyDone') : t('td.empty') }));
+    list.forEach((x, i) => {
+      const li = h('li', { class: x.done ? 'done' : '', style: `--k:${Math.min(i, 12)}` });
+      const chk = h('button', { class: 'chk', type: 'button', role: 'checkbox', 'aria-checked': String(x.done),
+        onclick: () => {
+          li.classList.add('out');
+          setTimeout(() => { x.done = !x.done; x.doneAt = x.done ? Date.now() : 0; saveTodos(); renderTodoView(true); }, reduce ? 0 : 230);
+        } });
+      chk.innerHTML = CHECK;
+      const meta = h('div', { class: 't-meta' });
+      const lb = labelOf(x.label);
+      if (lb) { const dot = h('i'); dot.style.background = lb.color; meta.append(h('span', { class: 'lb' }, dot, lname(lb))); }
+      if (x.date) meta.append(h('span', { class: isOverdue(x) ? 'due-over' : '', text: dueStr(x.date, x.time) }));
+      if (x.pri) meta.append(h('span', { class: 'pri', text: PRI_MARK[x.pri], 'aria-label': t('pri.' + x.pri) }));
+      const body = h('div', { class: 't-body', role: 'button', tabindex: '0', onclick: () => openEditor(x.id), onkeydown: e => { if (e.key === 'Enter') openEditor(x.id); } },
+        h('div', { class: 't-title', text: x.text }),
+        x.memo ? h('div', { class: 't-memo', text: x.memo }) : null,
+        meta.childNodes.length ? meta : null);
+      li.append(chk, body);
+      ul.append(li);
+    });
+    const lbF = filter.startsWith('label:') ? labelOf(filter.slice(6)) : null;
+    $('tmTitle').textContent = lbF ? lname(lbF) : t('td.' + filter);
+    $('tmCount').textContent = t('td.count', list.length);
+    $('clearDone').hidden = !(filter === 'done' && list.length);
+  }
+
+  function renderTodoView(animate){
+    renderNav(); renderList();
+    if (filter.startsWith('label:') && labelOf(filter.slice(6))) comp.label = filter.slice(6);
+    if (!labelOf(comp.label)) comp.label = '';
+    refreshFields();
+    document.querySelectorAll('#sortSeg button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.sort === sortMode)));
+    placeGlass(glassTf, !!animate); placeGlass(glassSort, !!animate);
+    renderHomeTodo();
+  }
+
+  // ホームのToDo(閲覧のみ)
+  function renderHomeTodo(){
+    const el = $('hTodo');
+    const open = todos.filter(x => !x.done).sort((a, b) => dueKey(a).localeCompare(dueKey(b)) || (b.pri - a.pri) || (a.created - b.created));
+    el.textContent = '';
+    const over = open.filter(isOverdue).length;
+    el.append(h('div', { class: 'td-mini-head' }, h('h2', { text: 'ToDo' }), h('span', { class: 'count', text: open.length ? t('td.remain', open.length, over) : '' })));
+    const ul = h('ul', { class: 'mini-list' });
+    if (!open.length) ul.append(h('li', { class: 'empty', style: 'display:block;border:0', text: todos.length ? t('td.homeAllDone') : t('td.homeEmpty') }));
+    open.slice(0, 9).forEach((x, i) => {
+      const lb = labelOf(x.label);
+      const dot = h('i', { class: 'dot' }); if (lb) dot.style.background = lb.color;
+      const meta = h('div', { class: 'mi-meta' });
+      if (lb) meta.append(h('span', { text: lname(lb) }));
+      if (x.date) meta.append(h('span', { class: isOverdue(x) ? 'due-over' : '', text: dueStr(x.date, x.time) }));
+      if (x.pri) meta.append(h('span', { class: 'pri', text: PRI_MARK[x.pri] }));
+      ul.append(h('li', { style: `--k:${i}` }, dot, h('div', { class: 'mi-body' }, h('div', { class: 'mi-title', text: x.text }), meta.childNodes.length ? meta : null)));
+    });
+    el.append(ul);
+  }
+
+  // 追加(ToDoタブのみ)
+  $('composer').addEventListener('submit', e => {
+    e.preventDefault();
+    const text = $('newTitle').value.trim();
+    if (!text) return;
+    todos.push({ id: uid(), text, memo: $('newMemo').value.trim(), label: comp.label, date: comp.date, time: comp.date ? comp.time : '', pri: comp.pri, done: false, created: Date.now(), doneAt: 0 });
+    $('newTitle').value = ''; $('newMemo').value = '';
+    comp.date = ''; comp.time = ''; comp.pri = 0;
+    if (filter === 'done') filter = 'open';
+    saveTodos(); renderTodoView(true);
+    $('tlist').scrollTop = 0; $('newTitle').focus();
+  });
+  document.querySelectorAll('#sortSeg button').forEach(b => b.addEventListener('click', () => { sortMode = b.dataset.sort; store.set('dash.sort', sortMode); renderTodoView(true); }));
+  $('clearDone').addEventListener('click', () => { todos = todos.filter(x => !x.done); saveTodos(); renderTodoView(true); });
+
+  // 編集
+  let editId = null;
+  const editor = $('editor');
+  function openEditor(id){
+    const x = todos.find(v => v.id === id); if (!x) return;
+    editId = id;
+    $('eTitle').value = x.text; $('eMemo').value = x.memo || '';
+    ed.date = x.date || ''; ed.time = x.time || ''; ed.label = labelOf(x.label) ? x.label : ''; ed.pri = x.pri || 0;
+    refreshFields();
+    showOverlay(editor); setTimeout(() => $('eTitle').focus(), 80);
+  }
+  const closeEditor = () => { closePop(); hideOverlay(editor, () => { editId = null; }); };
+  $('eCancel').addEventListener('click', closeEditor);
+  $('eSave').addEventListener('click', () => {
+    const x = todos.find(v => v.id === editId); if (!x) return closeEditor();
+    const text = $('eTitle').value.trim(); if (!text) { $('eTitle').focus(); return; }
+    x.text = text; x.memo = $('eMemo').value.trim(); x.date = ed.date; x.time = ed.date ? ed.time : '';
+    x.label = ed.label; x.pri = ed.pri;
+    saveTodos(); closeEditor(); renderTodoView(true);
+  });
+  $('eDel').addEventListener('click', () => { todos = todos.filter(v => v.id !== editId); saveTodos(); closeEditor(); renderTodoView(true); });
+
+  // ラベル追加
+  const labelSheet = $('labelSheet');
+  let newColor = LABEL_COLORS[5];
+  function openLabelSheet(){
+    $('lName').value = '';
+    const box = $('lColors'); box.textContent = '';
+    for (const c of LABEL_COLORS) {
+      const b = h('button', { type: 'button', 'aria-pressed': String(c === newColor), onclick: () => { newColor = c; [...box.children].forEach(y => y.setAttribute('aria-pressed', String(y === b))); } });
+      b.style.background = c; box.append(b);
+    }
+    showOverlay(labelSheet); setTimeout(() => $('lName').focus(), 80);
+  }
+  const closeLabelSheet = () => hideOverlay(labelSheet);
+  function saveLabel(){
+    const name = $('lName').value.trim(); if (!name) { $('lName').focus(); return; }
+    labels.push({ id: 'l' + uid(), name, color: newColor });
+    saveLabels(); closeLabelSheet(); renderTodoView(true);
+  }
+  $('lSave').addEventListener('click', saveLabel);
+  $('labelForm').addEventListener('submit', e => { e.preventDefault(); saveLabel(); });
+  $('lCancel').addEventListener('click', closeLabelSheet);
+
+  [[editor, closeEditor], [labelSheet, closeLabelSheet], [locSheet, closeLoc]].forEach(([el, fn]) => el.addEventListener('click', e => { if (e.target === el) fn(); }));
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Escape') return;
+    if (pop) { closePop(); return; }
+    if (!editor.hidden) closeEditor();
+    if (!labelSheet.hidden) closeLabelSheet();
+    if (!locSheet.hidden) closeLoc();
+  });
+
+  /* ================= 言語切替 ================= */
+  function rerenderAll(){
+    applyStaticLang();
+    renderWeatherView(); renderHomeWeather(); renderTodoView(false); refreshFields();
+    placeAllGlass(false);
+  }
+  $('langBtn').addEventListener('click', e => {
+    lang = lang === 'ja' ? 'en' : 'ja';
+    store.set('dash.lang', lang);
+    const b = e.currentTarget; b.classList.remove('spin'); void b.offsetWidth; b.classList.add('spin');
+    rerenderAll();
+    const m = document.querySelector('.main');
+    if (m.animate && !reduce) m.animate([{ opacity: .25, filter: 'blur(8px)' }, { opacity: 1, filter: 'blur(0)' }], { duration: 420, easing: 'cubic-bezier(.2,.8,.2,1)' });
+  });
+
+  /* ================= 起動 ================= */
+  applyStaticLang();
+  applyFmt(false);
+  renderWeatherView(); renderHomeWeather();
+  renderTodoView(false);
+  refreshAll();
+  setInterval(refreshAll, 15 * 60 * 1000);
+  setInterval(renderHomeTodo, 60 * 1000);
+  go(VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'home');
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => placeAllGlass(false));
+})();
+</script>
+</body>
+</html>
