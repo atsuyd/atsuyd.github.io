@@ -1,0 +1,1896 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>Dashboard</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Dashboard">
+<meta name="theme-color" id="themeColor" content="#272b2e">
+<meta name="color-scheme" content="light dark">
+<script>
+/* 初回描画前にテーマを適用(ちらつき防止) */
+(function(){
+  var pref=null;
+  try{ var v=localStorage.getItem('dash.theme'); if(v) pref=JSON.parse(v); }catch(e){}
+  if(pref!=='light'&&pref!=='dark') pref = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  document.documentElement.dataset.eff = pref;
+})();
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap" rel="stylesheet">
+<style>
+:root{
+  --font-ui:"Zen Kaku Gothic New","Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic UI","Noto Sans JP",system-ui,sans-serif;
+  --font-num:"Barlow Condensed","Arial Narrow","Roboto Condensed","Helvetica Neue",sans-serif;
+  --ease:cubic-bezier(.2,.8,.2,1);
+  --spring:cubic-bezier(.34,1.4,.4,1);
+  --danger:#d23b2a;
+  --o:6px;--b:14px;
+  --r-card:28px;--r-ctl:14px;--r-sm:8px;
+}
+:root[data-eff="light"]{
+  color-scheme:light;
+  --bg:#dde2e0;
+  --ink:#252b2a;--ink-2:rgba(37,43,42,.72);--ink-3:rgba(37,43,42,.46);
+  --sh-d:#b7c0be;--sh-l:#fbfdfc;
+  --line-d:rgba(112,126,123,.38);--line-l:rgba(255,255,255,.95);
+  --accent:#d9531e;--on-accent:#ffffff;
+  --overlay:rgba(34,40,39,.4);
+  --wi-wc:#fbfdfc;--wi-wb:#c0c9c7;--wi-wr:#96a3a0;--wi-ws:#6c7977;--wi-wa:#e8602c;--wi-wk:#566360;--wi-wm:#566360;
+  --flip-a:#e9eeec;--flip-b:#d8dedc;--flip-split:#a9b3b1;
+}
+:root[data-eff="dark"]{
+  color-scheme:dark;
+  --bg:#272b2e;
+  --ink:#e6eae8;--ink-2:rgba(230,234,232,.72);--ink-3:rgba(230,234,232,.46);
+  --sh-d:#1a1d1f;--sh-l:#33393d;
+  --line-d:rgba(0,0,0,.5);--line-l:rgba(255,255,255,.07);
+  --accent:#ff7a3d;--on-accent:#1c130d;
+  --overlay:rgba(8,10,10,.55);
+  --wi-wc:#b8c2c0;--wi-wb:#707b79;--wi-wr:#8e9997;--wi-ws:#5b6664;--wi-wa:#ff7a3d;--wi-wk:#d3dbd9;--wi-wm:#d3dbd9;
+  --flip-a:#31373b;--flip-b:#262b2e;--flip-split:#121518;
+}
+:root{
+  --k-raise:3px 3px 7px var(--sh-d),-3px -3px 7px var(--sh-l);
+  --k-inset:inset 2.5px 2.5px 6px var(--sh-d),inset -2.5px -2.5px 6px var(--sh-l);
+  --k-flat:0 0 0 var(--sh-d),0 0 0 var(--sh-l);
+}
+
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none}
+body{
+  font-family:var(--font-ui);font-weight:500;color:var(--ink);background:var(--bg);
+  -webkit-font-smoothing:antialiased;
+  -webkit-user-select:none;user-select:none;touch-action:manipulation;
+  transition:background-color .45s var(--ease),color .45s var(--ease);
+}
+input,textarea{-webkit-user-select:text;user-select:text}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2.5px solid var(--accent);outline-offset:3px}
+h1,h2,h3,p{margin:0}
+html.no-tr *,html.no-tr *::before,html.no-tr *::after{transition:none!important}
+.ico{display:grid;place-items:center;width:24px;height:24px;flex:none}
+.ico svg{width:100%;height:100%;display:block}
+
+/* ===== 全体レイアウト ===== */
+.app{
+  height:100vh;height:100dvh;
+  padding:max(32px,env(safe-area-inset-top)) max(32px,env(safe-area-inset-right)) max(32px,env(safe-area-inset-bottom)) max(32px,env(safe-area-inset-left));
+  display:grid;grid-template-columns:auto minmax(0,1fr);gap:30px;
+}
+.main{position:relative;min-width:0;min-height:0}
+.view{display:none;height:100%;position:relative}
+.view.active{display:grid}
+
+/* ===== 面(ニューモーフィズム) ===== */
+.card{
+  position:relative;container:card/size;min-width:0;min-height:0;overflow:hidden;
+  border-radius:var(--r-card);padding:clamp(18px,2.4vmin,28px);
+  display:flex;flex-direction:column;background:var(--bg);
+  box-shadow:
+    calc(var(--o) * var(--lx,1)) calc(var(--o) * var(--ly,1)) var(--b) var(--sh-d),
+    calc(var(--o) * var(--lx,1) * -1) calc(var(--o) * var(--ly,1) * -1) var(--b) var(--sh-l);
+  transition:transform .45s var(--spring),box-shadow .45s var(--ease),background-color .45s var(--ease);
+}
+.card.pressable{cursor:pointer}
+.card.pressable:hover{--o:8px;--b:18px}
+.card.pressable::after{
+  content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+  box-shadow:inset 5px 5px 11px var(--sh-d),inset -5px -5px 11px var(--sh-l);opacity:0;transition:opacity .3s var(--ease);
+}
+.card.pressable:active{transform:scale(.99);--o:1px;--b:3px}
+.card.pressable:active::after{opacity:1}
+.title{font-size:.92rem;font-weight:700;color:var(--ink-2);letter-spacing:.02em}
+.row{display:flex;align-items:center;gap:10px}
+.between{justify-content:space-between}
+
+/* 登場: 平らな面から浮き上がる */
+.view.active>.card,.view.active>.tiles>.card{animation:emboss .75s var(--ease) backwards;animation-delay:calc(var(--i,0) * 90ms)}
+@keyframes emboss{from{opacity:0;transform:translateY(16px);box-shadow:var(--k-flat)}}
+
+/* ===== キー(押せる部品) ===== */
+.pill,.opt,.cal-nav,.util,.plus,.tf-sep button,.sw button,.chk,.loc{
+  position:relative;background:var(--bg);border:0;box-shadow:var(--k-raise);
+  transition:box-shadow .25s var(--ease),transform .3s var(--spring),color .25s,background-color .25s;
+}
+.pill::after,.opt::after,.cal-nav::after,.util::after,.plus::after,.tf-sep button::after,.sw button::after,.chk::after,.loc::after{
+  content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;box-shadow:var(--k-inset);opacity:0;transition:opacity .22s var(--ease);
+}
+.pill:active,.opt:active,.cal-nav:active,.util:active,.plus:active,.tf-sep button:active,.sw button:active,.chk:active,.loc:active{box-shadow:var(--k-flat);transform:scale(.97)}
+.pill:active::after,.opt:active::after,.cal-nav:active::after,.util:active::after,.plus:active::after,.tf-sep button:active::after,.sw button:active::after,.chk:active::after,.loc:active::after{opacity:1}
+
+.pill{min-height:42px;padding:0 20px;border-radius:var(--r-ctl);font-size:.95rem;font-weight:700;color:var(--ink)}
+.pill.primary{background:var(--accent);color:var(--on-accent)}
+.pill.danger{color:var(--danger)}
+.link{border:0;background:none;color:var(--accent);font-weight:700;font-size:.95rem;padding:8px 10px;border-radius:var(--r-sm);transition:transform .25s var(--spring),opacity .2s}
+.link:active{transform:scale(.94);opacity:.7}
+
+/* 入力欄(へこんだ面) */
+.in,.memo-in,.fbtn{
+  border:0;background:var(--bg);color:var(--ink);border-radius:var(--r-ctl);box-shadow:var(--k-inset);
+  transition:box-shadow .3s var(--ease),transform .2s var(--ease);
+}
+.in{height:48px;padding:0 16px;font-size:17px;min-width:0;width:100%;caret-color:var(--accent)}
+.in::placeholder,.memo-in::placeholder{color:var(--ink-3)}
+.in:focus,.memo-in:focus{outline:none;box-shadow:inset 4px 4px 9px var(--sh-d),inset -4px -4px 9px var(--sh-l),0 0 0 2px color-mix(in srgb,var(--accent) 70%,transparent)}
+textarea.in{height:auto;padding:12px 16px;resize:none;line-height:1.5}
+.memo-in{height:44px;padding:0 16px;font-size:16px;width:100%;caret-color:var(--accent)}
+
+/* ===== 左メニューバー ===== */
+.rail{
+  position:relative;width:84px;border-radius:26px;padding:16px 10px;
+  display:flex;flex-direction:column;justify-content:space-between;align-items:center;
+  background:var(--bg);box-shadow:6px 6px 14px var(--sh-d),-6px -6px 14px var(--sh-l);
+  animation:railIn .8s var(--ease) backwards;
+}
+@keyframes railIn{from{opacity:0;transform:translateX(-22px);box-shadow:var(--k-flat)}}
+.rail-nav{position:relative;display:flex;flex-direction:column;gap:10px}
+.rail-foot{position:relative;display:flex;flex-direction:column;gap:12px;padding-top:16px}
+.rail-foot::before{content:"";position:absolute;top:0;left:10px;right:10px;height:2px;border-radius:2px;background:var(--line-d);box-shadow:0 1px 0 var(--line-l)}
+.nav{
+  position:relative;z-index:1;width:56px;height:56px;border:0;border-radius:var(--r-ctl);background:transparent;color:var(--ink-2);
+  display:grid;place-items:center;padding:0;text-decoration:none;
+  transition:color .3s var(--ease),transform .3s var(--spring),box-shadow .3s var(--ease);
+  animation:keyIn .6s var(--spring) backwards;
+}
+.nav .ico{width:26px;height:26px}
+.nav:hover{color:var(--ink);box-shadow:var(--k-raise)}
+.nav:active{transform:scale(.93);box-shadow:var(--k-flat)}
+.nav.active{color:var(--accent);box-shadow:none}
+.rail-nav>.nav:nth-child(2){animation-delay:.10s}.rail-nav>.nav:nth-child(3){animation-delay:.16s}.rail-nav>.nav:nth-child(4){animation-delay:.22s}
+.rail-nav>.nav:nth-child(5){animation-delay:.28s}.rail-nav>.nav:nth-child(6){animation-delay:.34s}
+.rail-foot>.nav:nth-child(1){animation-delay:.42s}.rail-foot>.nav:nth-child(2){animation-delay:.48s}
+@keyframes keyIn{from{opacity:0;transform:scale(.55) translateY(10px)}}
+.util{height:48px;background:var(--bg);box-shadow:var(--k-raise)}
+.util:hover{box-shadow:var(--k-raise)}
+.lang-t{font-family:var(--font-num);font-size:1.12rem;font-weight:700;letter-spacing:.05em;padding-left:.05em;line-height:1}
+.theme .i{display:none}
+.theme[data-pref="light"] .i-sun,.theme[data-pref="dark"] .i-moon{display:grid}
+.spin .ico,.spin .lang-t{animation:spinOnce .65s var(--spring)}
+@keyframes spinOnce{from{transform:rotate(-200deg) scale(.4);opacity:0}to{transform:none;opacity:1}}
+
+/* 選択インジケーター(へこんだ窪みが滑って移動。LEDが点灯) */
+.glass-ind{
+  position:absolute;left:0;top:0;width:0;height:0;z-index:0;pointer-events:none;
+  border-radius:var(--gr,var(--r-ctl));background:var(--bg);box-shadow:var(--k-inset);
+  transform-origin:center;will-change:left,top,width,height,transform;transition:opacity .3s;
+}
+.glass-ind::after{
+  content:"";position:absolute;right:8px;top:8px;width:5px;height:5px;border-radius:50%;
+  background:var(--accent);box-shadow:0 0 7px var(--accent);animation:led 2.8s ease-in-out infinite;
+}
+@keyframes led{50%{opacity:.4}}
+.glass-ind.soft{border-radius:calc(var(--r-ctl) - 4px);box-shadow:var(--k-raise)}
+.glass-ind.soft::after{display:none}
+.seg{position:relative;display:inline-flex;padding:4px;border-radius:var(--r-ctl);background:var(--bg);box-shadow:var(--k-inset)}
+.seg button{position:relative;z-index:1;border:0;background:none;color:var(--ink-2);min-height:36px;padding:0 16px;border-radius:calc(var(--r-ctl) - 4px);font-size:.88rem;font-weight:700;transition:color .25s}
+.seg button[aria-pressed="true"]{color:var(--ink)}
+.seg button:active{transform:scale(.95)}
+.seg.cl-fmt{position:absolute;top:clamp(18px,2.4vmin,28px);right:clamp(18px,2.4vmin,28px)}
+
+/* ===== フリップ時計(枠なし。数字だけがめくれる) ===== */
+.w-clock,.clock-card{padding:14px}
+.fc{display:flex;align-items:center;justify-content:center;gap:.07em;line-height:1}
+.flip{
+  position:relative;width:1.4em;height:1.5em;font-size:1em;perspective:7em;
+  font-family:var(--font-num);font-weight:600;letter-spacing:0;font-variant-numeric:tabular-nums;color:var(--ink);
+}
+.flip::after{content:"";position:absolute;left:-.02em;right:-.02em;top:50%;height:max(.022em,3px);border-radius:3px;background:var(--bg);z-index:6;transform:translateY(-50%)}
+.half,.leaf{position:absolute;left:0;width:100%;height:50%;overflow:hidden;backface-visibility:hidden;-webkit-backface-visibility:hidden;background:var(--bg)}
+.half.top,.leaf.top{top:0}
+.half.bottom,.leaf.bottom{top:50%}
+.half{z-index:1}
+.half span,.leaf span{position:absolute;left:0;width:100%;height:200%;display:flex;align-items:center;justify-content:center;font-size:1.16em}
+.top span{top:0}
+.bottom span{bottom:0}
+.leaf{display:none}
+.flip.go .leaf{display:block}
+.leaf.top{z-index:3;transform-origin:50% 100%;animation:ftop .3s cubic-bezier(.55,0,.85,.55) forwards}
+.leaf.bottom{z-index:2;transform-origin:50% 0;transform:rotateX(90deg);animation:fbot .3s .29s cubic-bezier(.2,.55,.4,1) forwards}
+@keyframes ftop{to{transform:rotateX(-90deg)}}
+@keyframes fbot{to{transform:rotateX(0deg)}}
+/* 数字まわりの小さな表示(カードがめくれても動かない) */
+.fo{position:absolute;inset:0;z-index:8;pointer-events:none;font-family:var(--font-ui)}
+.fo>span{position:absolute;font-size:.1em;font-weight:800;letter-spacing:.03em;color:var(--ink-2);white-space:nowrap;font-variant-numeric:tabular-nums}
+.fo .d{top:.1em;left:0;right:0;text-align:center}
+.fo .ap{left:.2em;bottom:.1em;font-size:.12em;color:var(--ink)}
+.sc-wrap{position:absolute;right:.2em;bottom:.1em;font-size:.12em;font-family:var(--font-num)}
+.sc-wrap .flip{color:var(--ink-2)}
+.sc-wrap .flip::after{height:max(.03em,1.6px)}
+
+/* ===== 天気アイコン ===== */
+.wi{width:1em;height:1em;display:block;overflow:visible;filter:drop-shadow(1.5px 1.5px 1.5px var(--sh-d)) drop-shadow(-1.5px -1.5px 1.5px var(--sh-l))}
+.wi .wc{fill:var(--wi-wc)}.wi .wb{fill:var(--wi-wb)}.wi .wr{fill:var(--wi-wr)}.wi .ws{fill:var(--wi-ws)}.wi .wa{fill:var(--wi-wa)}.wi .wk{fill:var(--wi-wk)}.wi .wm{fill:var(--wi-wm)}
+.wi .wa-s{stroke:var(--wi-wa)}.wi .wk-s{stroke:var(--wi-wk)}
+.wi-drop{animation:drop 1.3s ease-in infinite}
+@keyframes drop{0%{transform:translateY(-3px);opacity:0}25%{opacity:1}100%{transform:translateY(8px);opacity:0}}
+.wi-flake{animation:flake 2.8s ease-in-out infinite}
+@keyframes flake{0%{transform:translateY(-4px);opacity:0}20%{opacity:1}100%{transform:translateY(7px);opacity:0}}
+.wi-bolt{animation:bolt 3s steps(1,end) infinite}
+@keyframes bolt{0%,84%,100%{opacity:1}88%{opacity:.2}92%{opacity:1}96%{opacity:.35}}
+.wi-fog{animation:fogm 5s ease-in-out infinite alternate}
+@keyframes fogm{from{transform:translateX(-2px)}to{transform:translateX(3px)}}
+.wi-star{animation:tw 3s ease-in-out infinite alternate}
+@keyframes tw{from{opacity:.35}to{opacity:1}}
+.wi.k-cloudy,.wi.k-partly-day,.wi.k-partly-night{animation:bob 6s ease-in-out infinite alternate}
+@keyframes bob{from{transform:translateY(-1.5%)}to{transform:translateY(1.5%)}}
+.wi.still,.wi.still *{animation:none!important}
+
+/* ===== ホーム ===== */
+#v-home.active{
+  gap:30px;grid-template-columns:1.12fr 1fr;grid-template-rows:minmax(0,1fr) minmax(0,1.08fr);
+  grid-template-areas:"clock todo" "weather todo";
+}
+@media (orientation:portrait){
+  #v-home.active{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,.8fr) minmax(0,1fr) minmax(0,1.15fr);grid-template-areas:"clock" "weather" "todo"}
+}
+.w-clock{grid-area:clock;align-items:center;justify-content:center}
+.w-clock .fc{font-size:min(calc((100cqw - 28px) / 2.92),calc((100cqh - 28px) / 1.55))}
+.w-weather{grid-area:weather;gap:clamp(8px,2cqh,14px)}
+.w-top{display:flex;align-items:center;justify-content:space-between;gap:10px;flex:none}
+.loc-ro{display:inline-flex;align-items:center;gap:8px;font-size:1rem;font-weight:700;min-width:0}
+.loc-ro .ico,.loc .ico{width:16px;height:16px;color:var(--accent)}
+.loc-ro span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.badge{flex:none;padding:4px 11px;border-radius:10px;font-size:.78rem;font-weight:800;background:#e3b230;color:#2a2200;animation:pulse 2.4s ease-in-out infinite}
+.badge.red{background:var(--danger);color:#fff}
+@keyframes pulse{50%{transform:scale(1.07)}}
+.w-now{flex:1;min-height:0;display:flex;align-items:center;gap:clamp(14px,4cqw,30px)}
+.w-temp{font-family:var(--font-num);font-size:min(28cqw,44cqh);font-weight:600;letter-spacing:-.01em;line-height:.9;font-variant-numeric:tabular-nums}
+.w-side{display:flex;flex-direction:column;gap:4px;min-width:0}
+.w-desc{font-size:clamp(1.05rem,7cqh,1.5rem);font-weight:800;display:flex;align-items:center;gap:10px}
+.w-desc .wi{font-size:1.9em;flex:none}
+.w-sub{font-size:.95rem;color:var(--ink-2);font-variant-numeric:tabular-nums}
+.strip{flex:none;display:flex;gap:2px;padding:10px 8px;border-radius:18px;background:var(--bg);box-shadow:var(--k-inset)}
+.it{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:3px}
+.it .t{font-size:.8rem;color:var(--ink-2);font-weight:700}
+.it:first-child .t{color:var(--accent)}
+.it .e{font-size:clamp(1.6rem,9cqh,2.3rem);line-height:1}
+.it .v{font-family:var(--font-num);font-size:1.2rem;font-weight:600;font-variant-numeric:tabular-nums}
+.it .p{font-size:.74rem;color:var(--ink-2);min-height:1em;font-variant-numeric:tabular-nums}
+@container card (max-height:330px){.w-feel,.it .p{display:none}}
+
+/* ToDo ミニ(ホーム・閲覧のみ) */
+.w-todo{grid-area:todo;gap:12px}
+.td-mini-head{display:flex;align-items:baseline;justify-content:space-between;flex:none}
+.td-mini-head h2{font-size:clamp(1.5rem,5.4cqmin,2.4rem);font-weight:900;letter-spacing:-.01em}
+.count{font-size:.95rem;color:var(--ink-2);font-variant-numeric:tabular-nums}
+.mini-list{flex:1;min-height:0;margin:0;padding:0;list-style:none;overflow:hidden;
+  -webkit-mask-image:linear-gradient(#000 80%,transparent);mask-image:linear-gradient(#000 80%,transparent)}
+.mini-list li{display:flex;align-items:center;gap:12px;min-height:52px;padding:6px 2px;animation:rise .55s var(--ease) backwards;animation-delay:calc(var(--k,0) * 55ms)}
+@keyframes rise{from{opacity:0;transform:translateY(10px)}}
+.dot{flex:none;width:11px;height:11px;border-radius:50%;background:var(--ink-3);box-shadow:var(--k-raise);box-shadow:1px 1px 2px var(--sh-d),-1px -1px 2px var(--sh-l)}
+.mi-body{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.mi-title{font-size:1.05rem;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mi-meta{font-size:.82rem;color:var(--ink-2);display:flex;gap:8px;align-items:center}
+.due-over{color:var(--danger);font-weight:800;animation:overdue 2s ease-in-out infinite}
+@keyframes overdue{50%{opacity:.55}}
+.pri{color:var(--ink-2);font-weight:900;letter-spacing:-.05em}
+.empty{margin:auto;text-align:center;color:var(--ink-2);line-height:1.7;padding:12px}
+
+/* ===== 時計画面 ===== */
+#v-clock.active{grid-template-columns:minmax(0,1fr)}
+.clock-card{align-items:center;justify-content:center}
+.clock-card .fc{font-size:min(calc((100cqw - 28px) / 2.92),calc((100cqh - 28px) / 1.55))}
+
+/* ===== 天気画面 ===== */
+#v-weather.active{
+  gap:30px;grid-template-columns:minmax(0,5fr) minmax(0,7fr);
+  grid-template-rows:minmax(0,1.15fr) minmax(0,.55fr) minmax(0,1.2fr);
+  grid-template-areas:"hero hourly" "week alert" "week tiles";
+}
+@media (orientation:portrait){
+  #v-weather.active{
+    grid-template-columns:minmax(0,1fr);
+    grid-template-rows:minmax(0,.95fr) minmax(0,.8fr) minmax(0,.5fr) minmax(0,1.15fr) minmax(0,1fr);
+    grid-template-areas:"hero" "hourly" "alert" "week" "tiles";
+  }
+}
+#wHero{grid-area:hero;gap:8px}
+#wHourly{grid-area:hourly;gap:10px}
+#wWeek{grid-area:week;gap:6px}
+#wAlert{grid-area:alert;gap:8px}
+.loc{display:inline-flex;align-items:center;gap:8px;min-height:40px;max-width:70%;padding:0 16px 0 12px;border-radius:12px;font-weight:700;font-size:1rem;color:var(--ink)}
+.loc span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.stamp{font-size:.8rem;color:var(--ink-3);display:inline-flex;align-items:center;gap:7px}
+.stamp::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--accent);box-shadow:0 0 6px var(--accent);animation:led 2.8s ease-in-out infinite}
+.h-main{flex:1;min-height:0;display:flex;align-items:center;gap:clamp(14px,4cqw,28px)}
+#wHero .w-temp{font-size:min(38cqw,52cqh)}
+.hero-foot{display:flex;gap:18px;flex-wrap:wrap;font-size:.92rem;color:var(--ink-2);font-variant-numeric:tabular-nums}
+.hr{flex:1;min-height:0;display:flex;align-items:stretch;gap:2px;padding:6px;border-radius:18px;background:var(--bg);box-shadow:var(--k-inset)}
+.hr .it{padding:8px 0;border-radius:12px;justify-content:center;gap:6px;animation:rise .55s var(--ease) backwards;animation-delay:calc(var(--k,0) * 45ms)}
+.hr .it .e{font-size:clamp(1.6rem,10cqh,2.2rem)}
+.wk{flex:1;min-height:0;display:flex;flex-direction:column}
+.wk-row{flex:1;min-height:0;display:grid;grid-template-columns:3.4em 2em 2.6em minmax(0,1fr);align-items:center;gap:8px;font-variant-numeric:tabular-nums;animation:rise .55s var(--ease) backwards;animation-delay:calc(var(--k,0) * 55ms)}
+.wk-d{font-weight:800;font-size:1rem}
+.wk-e{font-size:1.6rem;text-align:center;display:grid;place-items:center}
+.wk-p{font-size:.78rem;color:var(--ink-2);text-align:right}
+.wk-r{display:grid;grid-template-columns:2.6em minmax(0,1fr) 2.6em;align-items:center;gap:8px;font-family:var(--font-num);font-size:1.15rem}
+.wk-r .lo{color:var(--ink-2);text-align:right}
+.wk-r .hi{font-weight:700}
+.track{position:relative;height:10px;border-radius:6px;background:var(--bg);box-shadow:inset 2px 2px 4px var(--sh-d),inset -2px -2px 4px var(--sh-l)}
+.track i{position:absolute;top:2px;bottom:2px;border-radius:5px;background:var(--ink-2);transform-origin:left;animation:grow .9s var(--ease) backwards;animation-delay:calc(var(--k,0) * 60ms + .2s)}
+@keyframes grow{from{transform:scaleX(0);opacity:0}}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{padding:5px 13px;border-radius:10px;font-size:.86rem;font-weight:800;background:#e3b230;color:#2a2200;animation:rise .5s var(--spring) backwards}
+.chip.w{background:var(--danger);color:#fff}
+.chip.s{background:#8f2a5c;color:#fff}
+.led{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--ink-3);margin-right:8px;vertical-align:middle}
+.led.warn{background:var(--danger);box-shadow:0 0 8px var(--danger);animation:led 1.2s ease-in-out infinite}
+.al-body{flex:1;min-height:0;display:flex;flex-direction:column;gap:8px;overflow:hidden}
+.al-ok{display:flex;align-items:center;gap:10px;color:var(--ink-2);font-size:1rem}
+.al-ok .ico{width:26px;height:26px;color:var(--ink-2)}
+.al-ok .ico path{stroke-dasharray:1;animation:draw .8s .15s var(--ease) backwards}
+@keyframes draw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+.al-text{font-size:.9rem;color:var(--ink-2);line-height:1.5;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+
+/* 計器タイル(形をそろえず、それぞれ別の計器にする) */
+.tiles{grid-area:tiles;display:grid;grid-template-columns:1.05fr 1fr 1fr;grid-template-rows:minmax(0,1fr) minmax(0,1fr);gap:30px;min-height:0;min-width:0}
+#tSun{grid-row:1/3}
+#tUv{grid-column:2/4}
+.tile{gap:6px;justify-content:space-between;padding:clamp(14px,2vmin,20px)}
+.tl-v{font-family:var(--font-num);font-size:clamp(1.8rem,24cqh,3rem);font-weight:600;line-height:1;font-variant-numeric:tabular-nums}
+.tl-v small{font-family:var(--font-ui);font-size:.36em;font-weight:700;color:var(--ink-2);margin-left:6px}
+.tl-s{font-size:.82rem;color:var(--ink-2);font-variant-numeric:tabular-nums}
+.sun-svg{flex:1;min-height:0;width:100%;overflow:visible}
+.sun-svg .arc{fill:none;stroke:var(--ink-3);stroke-width:3;stroke-dasharray:.1 8;stroke-linecap:round}
+.sun-svg .base{stroke:var(--line-d);stroke-width:2;stroke-linecap:round}
+.sun-svg .sun-dot{fill:var(--accent)}
+.sun-svg .sun-halo{fill:var(--accent);opacity:.22;animation:halo 2.6s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
+@keyframes halo{50%{transform:scale(1.5);opacity:.08}}
+.sun-times{display:flex;justify-content:space-between;font-family:var(--font-num);font-size:1.2rem;font-weight:600;font-variant-numeric:tabular-nums}
+.sun-times span{font-family:var(--font-ui);font-size:.8rem;font-weight:700;color:var(--ink-2);margin-right:4px}
+.uv-main{display:flex;align-items:baseline;gap:12px}
+.uv-lv{font-size:.95rem;font-weight:800;color:var(--ink-2)}
+.meter{display:flex;gap:5px;height:26px;flex:none}
+.meter i{flex:1;border-radius:9px;background:var(--bg);box-shadow:inset 2px 2px 4px var(--sh-d),inset -2px -2px 4px var(--sh-l)}
+.meter i.on{background:var(--accent);box-shadow:0 0 9px color-mix(in srgb,var(--accent) 55%,transparent);animation:lit .55s var(--ease) backwards;animation-delay:calc(var(--k,0) * 70ms + .25s)}
+.meter i.on.hot{background:var(--danger);box-shadow:0 0 9px color-mix(in srgb,var(--danger) 55%,transparent)}
+@keyframes lit{from{background:var(--bg);box-shadow:inset 2px 2px 4px var(--sh-d),inset -2px -2px 4px var(--sh-l)}}
+.dial-wrap{flex:1;min-height:0;display:flex;align-items:center;gap:14px}
+.dial{position:relative;flex:none;height:min(100%,86px);aspect-ratio:1}
+.dial svg{width:100%;height:100%;display:block;transform:rotate(-90deg)}
+.dial-track{fill:none;stroke:var(--sh-d);stroke-opacity:.45;stroke-width:8;stroke-linecap:round}
+.dial-fill{fill:none;stroke:var(--ink-2);stroke-width:8;stroke-linecap:round;stroke-dasharray:var(--len);stroke-dashoffset:var(--to);animation:dialIn 1.3s var(--ease) backwards}
+@keyframes dialIn{from{stroke-dashoffset:var(--len)}}
+.dial-v{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:1px;font-family:var(--font-num);font-size:1.5rem;font-weight:600;font-variant-numeric:tabular-nums}
+.dial-v small{font-family:var(--font-ui);font-size:.5em;font-weight:700;color:var(--ink-2);margin-left:1px}
+.dial-side{display:flex;flex-direction:column;gap:6px;min-width:0}
+.pg-row{flex:1;min-height:0;display:flex;align-items:center;gap:12px}
+.pg{flex:none;height:min(100%,62px);aspect-ratio:120/68;overflow:visible}
+.pg .pg-arc{fill:none;stroke:var(--sh-d);stroke-opacity:.5;stroke-width:6;stroke-linecap:round}
+.pg .pg-tick{stroke:var(--ink-3);stroke-width:2;stroke-linecap:round}
+.pg .pg-needle{transform-origin:60px 62px;transform:rotate(var(--a));animation:needle 1.5s var(--spring) backwards}
+.pg .pg-needle line{stroke:var(--accent);stroke-width:3;stroke-linecap:round}
+.pg .pg-hub{fill:var(--ink)}
+@keyframes needle{from{transform:rotate(-82deg)}}
+.pg-side{display:flex;flex-direction:column;gap:4px;min-width:0}
+.msg{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;color:var(--ink-2);text-align:center}
+@container card (max-height:300px){#wHero .hero-foot{display:none}}
+
+/* ===== オーバーレイ ===== */
+.overlay{position:absolute;inset:0;z-index:30;display:grid;place-items:center;background:var(--overlay);border-radius:var(--r-card);animation:ovIn .3s var(--ease)}
+.overlay:not([hidden]) .panel{animation:panelIn .55s var(--spring)}
+.overlay.closing{animation:ovOut .26s var(--ease) forwards}
+.overlay.closing .panel{animation:panelOut .26s var(--ease) forwards}
+@keyframes ovIn{from{opacity:0}to{opacity:1}}
+@keyframes ovOut{to{opacity:0}}
+@keyframes panelIn{from{opacity:0;transform:translateY(30px) scale(.92);box-shadow:var(--k-flat)}}
+@keyframes panelOut{to{opacity:0;transform:translateY(18px) scale(.95)}}
+.panel{position:relative;width:min(560px,92%);max-height:94%;overflow:auto;padding:26px;border-radius:var(--r-card);background:var(--bg);box-shadow:9px 9px 20px var(--sh-d),-9px -9px 20px var(--sh-l);display:flex;flex-direction:column;gap:16px}
+.panel h3{font-size:1.3rem;font-weight:900}
+.panel form{display:flex;gap:10px}
+.field{display:flex;flex-direction:column;gap:7px;min-width:0}
+.field>label,.field>.lbl{font-size:.85rem;font-weight:700;color:var(--ink-2)}
+.fields2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.fbtn{display:flex;align-items:center;gap:10px;height:48px;padding:0 14px;font-size:1rem;text-align:left;min-width:0}
+.fbtn .ico{width:18px;height:18px;color:var(--ink-2)}
+.fbtn .fv{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink-3)}
+.fbtn.set .fv{color:var(--ink)}
+.fbtn:active{transform:scale(.99)}
+.panel .btns{display:flex;gap:12px;justify-content:flex-end;flex-wrap:wrap}
+.panel .btns .sp{flex:1}
+.panel p.hint,.hint{min-height:1.3em;font-size:.9rem;color:var(--ink-2)}
+
+/* ===== ポップオーバー(カレンダー・ダイヤル) ===== */
+.pop-layer{position:fixed;inset:0;z-index:60}
+.pop{position:absolute;padding:16px;border-radius:24px;background:var(--bg);box-shadow:8px 8px 18px var(--sh-d),-8px -8px 18px var(--sh-l);animation:popIn .4s var(--spring)}
+.pop.closing{animation:popOut .2s var(--ease) forwards}
+@keyframes popIn{from{opacity:0;transform:scale(.8) translateY(10px);box-shadow:var(--k-flat)}}
+@keyframes popOut{to{opacity:0;transform:scale(.9)}}
+.pop-foot{display:flex;justify-content:space-between;align-items:center;margin-top:10px}
+.cal-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.cal-title{font-size:1.1rem;font-weight:900;font-family:var(--font-num);letter-spacing:.03em}
+.cal-nav{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;padding:0;color:var(--ink)}
+.cal-nav .ico{width:16px;height:16px}
+.cal-wd,.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:3px}
+.cal-wd span{text-align:center;font-size:.76rem;font-weight:700;color:var(--ink-3);padding:6px 0}
+.cal-grid{overflow:visible}
+.cal-grid.r{animation:slideR .32s var(--ease)}
+.cal-grid.l{animation:slideL .32s var(--ease)}
+@keyframes slideR{from{opacity:0;transform:translateX(26px)}}
+@keyframes slideL{from{opacity:0;transform:translateX(-26px)}}
+.cal-d{height:40px;border:0;border-radius:12px;background:none;font-family:var(--font-num);font-size:1.15rem;font-weight:600;font-variant-numeric:tabular-nums;padding:0;transition:box-shadow .25s var(--ease),transform .25s var(--spring),background-color .25s,color .25s}
+.cal-d:hover{box-shadow:var(--k-raise)}
+.cal-d:active{transform:scale(.92);box-shadow:var(--k-inset)}
+.cal-d.out{color:var(--ink-3)}
+.cal-d.today{box-shadow:var(--k-inset);color:var(--accent)}
+.cal-d.sel{background:var(--accent);color:var(--on-accent);box-shadow:var(--k-raise);font-weight:700}
+.wheels{display:flex;align-items:center;justify-content:center;gap:6px}
+.wheels .sep{font-family:var(--font-num);font-size:1.6rem;font-weight:700;color:var(--ink-2)}
+.wheel{position:relative;width:96px;height:220px}
+.wheel.wide{width:210px}
+.wheel-band{position:absolute;left:0;right:0;top:88px;height:44px;border-radius:12px;background:var(--bg);box-shadow:var(--k-inset);pointer-events:none}
+.wheel-track{position:relative;height:100%;overflow-y:auto;scroll-snap-type:y mandatory;padding:88px 0;scrollbar-width:none;overscroll-behavior:contain;
+  -webkit-mask-image:linear-gradient(transparent,#000 32%,#000 68%,transparent);mask-image:linear-gradient(transparent,#000 32%,#000 68%,transparent)}
+.wheel-track::-webkit-scrollbar{display:none}
+.wheel-item{height:44px;display:flex;align-items:center;justify-content:center;gap:10px;scroll-snap-align:center;font-family:var(--font-num);font-size:1.5rem;font-weight:600;font-variant-numeric:tabular-nums;cursor:pointer;color:var(--ink-2);transition:color .2s;opacity:.28;contain:layout style}
+.wheel.wide .wheel-item{font-family:var(--font-ui);font-size:1.1rem;font-weight:700}
+.wheel-item.on{color:var(--ink)}
+.wheel-item .dot{width:10px;height:10px}
+.wheel-item .stars{font-size:1.05rem}
+.wheel-inner{transform-origin:50% 0}
+
+/* ===== ToDo 画面 ===== */
+#v-todo.active{gap:30px;grid-template-columns:260px minmax(0,1fr)}
+@media (orientation:portrait){#v-todo.active{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}}
+.tf{gap:6px;padding:clamp(14px,2vmin,22px)}
+.tf h2{font-size:2.2rem;font-weight:900;letter-spacing:-.02em;padding:4px 8px 12px}
+.tf-nav{position:relative;display:flex;flex-direction:column;gap:3px;min-height:0;overflow:hidden}
+.tf-item{position:relative;z-index:1;display:flex;align-items:center;gap:12px;width:100%;min-height:46px;padding:0 14px;border:0;border-radius:var(--r-ctl);background:none;text-align:left;font-size:1rem;font-weight:700;color:var(--ink-2);transition:color .3s var(--ease),transform .25s var(--spring)}
+.tf-item:hover{color:var(--ink)}
+.tf-item:active{transform:scale(.98)}
+.tf-item .ic{flex:none;width:20px;height:20px;color:var(--ink-3);transition:color .3s}
+.tf-item .ic svg{width:100%;height:100%;display:block}
+.tf-item .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tf-item .n{font-family:var(--font-num);font-size:1.1rem;font-weight:600;color:var(--ink-3);font-variant-numeric:tabular-nums;margin-right:14px}
+.tf-item.active{color:var(--ink)}
+.tf-item.active .ic{color:var(--accent)}
+.tf-sep{position:relative;z-index:1;display:flex;align-items:center;justify-content:space-between;padding:18px 14px 6px;font-size:.85rem;font-weight:800;color:var(--ink-2)}
+.tf-sep button{width:32px;height:32px;border-radius:10px;display:grid;place-items:center;padding:0;color:var(--ink)}
+.tf-sep .ico{width:14px;height:14px}
+.tf-lbl{position:relative;z-index:1;display:flex;align-items:center;gap:4px}
+.tf-lbl .tf-item{flex:1;width:auto}
+.lbl-del{flex:none;border:0;background:none;color:var(--ink-3);min-width:36px;height:36px;border-radius:10px;font-size:.8rem;font-weight:800;padding:0 6px;transition:background-color .2s,color .2s,transform .25s var(--spring)}
+.lbl-del.armed{background:var(--danger);color:#fff}
+.sw{display:flex;gap:12px;flex-wrap:wrap}
+.sw button{width:36px;height:36px;border-radius:11px;padding:0}
+.sw button[aria-pressed="true"]{box-shadow:inset 0 0 0 3px var(--bg),0 0 0 2.5px var(--ink);transform:scale(1.08)}
+@media (orientation:portrait){
+  .tf{flex-direction:row;align-items:center;gap:6px;overflow:hidden}
+  .tf h2,.tf-sep{display:none}
+  .tf-nav{flex-direction:row;overflow-x:auto;scrollbar-width:none;gap:6px;flex:1}
+  .tf-nav::-webkit-scrollbar{display:none}
+  .tf-item{width:auto;white-space:nowrap;flex:none}
+  .tf-lbl{flex:none}
+  .lbl-del{display:none}
+}
+.tm{gap:14px}
+.tm-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex:none}
+.tm-head h2{font-size:clamp(1.8rem,4.6cqmin,2.7rem);font-weight:900;letter-spacing:-.02em;line-height:1.05}
+.tm-head .count{display:block;margin-top:4px;font-family:var(--font-num);font-size:1.1rem;letter-spacing:.03em}
+.tlist{flex:1;min-height:0;margin:0;padding:0;list-style:none;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none}
+.tlist::-webkit-scrollbar{display:none}
+.tlist li{display:flex;align-items:flex-start;gap:16px;padding:14px 4px;animation:rise .55s var(--ease) backwards;animation-delay:calc(var(--k,0) * 40ms)}
+.tlist li.out{animation:itemOut .28s var(--ease) forwards}
+@keyframes itemOut{to{opacity:0;transform:translateX(34px)}}
+.chk{
+  flex:none;width:32px;height:32px;margin-top:0;padding:0;border-radius:10px;display:grid;place-items:center;color:var(--on-accent);
+  box-shadow:inset 2px 2px 5px var(--sh-d),inset -2px -2px 5px var(--sh-l),0 0 0 2px var(--ink-3);
+  transition:background-color .3s var(--ease),box-shadow .3s var(--ease),transform .3s var(--spring);
+}
+.chk::after{display:none}
+.chk:active{transform:scale(.9);box-shadow:inset 2px 2px 5px var(--sh-d),inset -2px -2px 5px var(--sh-l),0 0 0 2px var(--accent)}
+.chk svg{width:20px;height:20px;opacity:0}
+.chk svg path{stroke-dasharray:1;stroke-dashoffset:1}
+li.done .chk{background:var(--accent);box-shadow:3px 3px 7px var(--sh-d),-3px -3px 7px var(--sh-l),0 0 0 2px var(--accent)}
+li.done .chk svg{opacity:1}
+li.done .chk svg path{animation:draw .45s .05s var(--ease) forwards}
+.t-body{flex:1;min-width:0;display:flex;flex-direction:column;gap:5px;cursor:pointer}
+.t-title{font-size:1.14rem;font-weight:700;line-height:1.35;overflow-wrap:anywhere;transition:color .3s}
+li.done .t-title{color:var(--ink-3);text-decoration:line-through;text-decoration-thickness:2px}
+.t-memo{font-size:.9rem;color:var(--ink-2);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.t-meta{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;font-size:.84rem;color:var(--ink-2)}
+.lb{display:inline-flex;align-items:center;gap:7px;padding:2px 11px 2px 9px;border-radius:9px;background:var(--bg);box-shadow:inset 2px 2px 4px var(--sh-d),inset -2px -2px 4px var(--sh-l);font-weight:800;font-size:.8rem}
+.lb i{width:8px;height:8px;border-radius:50%;display:block}
+.composer{flex:none;display:flex;flex-direction:column;gap:12px;padding-top:14px;position:relative}
+.composer::before{content:"";position:absolute;top:0;left:0;right:0;height:2px;border-radius:2px;background:var(--line-d);box-shadow:0 1px 0 var(--line-l)}
+.c-row{display:flex;gap:12px}
+.c-row .in{height:54px;border-radius:16px;padding:0 20px}
+.plus{flex:none;width:54px;height:54px;border-radius:16px;display:grid;place-items:center;padding:0;background:var(--accent);color:var(--on-accent)}
+.plus .ico{width:22px;height:22px;transition:transform .45s var(--spring)}
+.plus:hover .ico{transform:rotate(90deg)}
+.c-opts{display:flex;flex-wrap:wrap;gap:10px}
+.opt{display:inline-flex;align-items:center;gap:8px;height:42px;padding:0 15px;border-radius:12px;min-width:0;font-size:.95rem;font-weight:700;color:var(--ink-2)}
+.opt .ico{width:17px;height:17px}
+.opt.set{color:var(--accent);box-shadow:var(--k-flat)}
+.opt.set::after{opacity:1}
+.opt .fv{max-width:11em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* 区切り線(両端が丸い刻み線) */
+.mini-list li,.wk-row,.tlist li{position:relative}
+.mini-list li+li::before,.wk-row+.wk-row::before,.tlist li+li::before{content:"";position:absolute;top:0;left:10px;right:10px;height:2px;border-radius:2px;background:var(--line-d);box-shadow:0 1px 0 var(--line-l)}
+/* 優先度の星 */
+.stars{display:inline-flex;align-items:center;gap:2px;color:var(--accent);vertical-align:middle}
+.stars>span{display:grid;width:1em;height:1em}
+.stars svg{width:100%;height:100%;display:block}
+.stars .off{color:var(--ink-3);opacity:.5}
+.mi-meta .stars,.t-meta .stars{font-size:.95rem}
+.stamp.plain::before{display:none}
+/* 日の出・日の入り ⇄ 月齢(縦スクロールで切り替え) */
+.pager{position:relative;flex:1;min-height:0;margin-right:20px;overflow-y:auto;scroll-snap-type:y mandatory;scrollbar-width:none;overscroll-behavior:contain}
+.pager::-webkit-scrollbar{display:none}
+.page{height:100%;scroll-snap-align:start;scroll-snap-stop:always;display:flex;flex-direction:column;justify-content:space-between;gap:6px}
+.pdots{position:absolute;right:14px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:10px;z-index:3}
+.pdots button{width:9px;height:9px;padding:0;border:0;border-radius:50%;background:var(--ink-3);opacity:.55;transition:transform .35s var(--spring),background-color .3s,opacity .3s,box-shadow .3s}
+.pdots button[aria-current="true"]{background:var(--accent);opacity:1;transform:scale(1.4);box-shadow:0 0 6px var(--accent)}
+.moon-body{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center}
+.moon{height:min(56%,104px);aspect-ratio:1;flex:none;filter:drop-shadow(2px 2px 3px var(--sh-d)) drop-shadow(-2px -2px 3px var(--sh-l));animation:moonIn 1s var(--ease) backwards}
+@keyframes moonIn{from{opacity:0;transform:rotate(-40deg) scale(.8)}}
+.moon-dark{fill:var(--sh-d);fill-opacity:.55}
+.moon-lit{fill:var(--ink)}
+.moon-info{display:flex;flex-direction:column;align-items:center;gap:3px}
+.moon-name{font-size:1rem;font-weight:800}
+
+/* ===== テーマ切替の波紋 ===== */
+::view-transition-old(root),::view-transition-new(root){animation:none;mix-blend-mode:normal}
+::view-transition-old(root){z-index:1}
+::view-transition-new(root){z-index:2}
+.ripple{position:fixed;inset:0;z-index:300;pointer-events:none}
+
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+}
+</style>
+</head>
+<body>
+
+<div class="app">
+
+  <!-- 左メニューバー(アイコンのみ) -->
+  <nav class="rail" aria-label="Menu">
+    <div class="rail-nav" id="railNav">
+      <button class="nav active" data-view="home" type="button" data-i18n-aria="nav.home" aria-current="page"><span class="ico" data-ic="home"></span></button>
+      <button class="nav" data-view="clock" type="button" data-i18n-aria="nav.clock"><span class="ico" data-ic="clock"></span></button>
+      <button class="nav" data-view="weather" type="button" data-i18n-aria="nav.weather"><span class="ico" data-ic="weather"></span></button>
+      <a class="nav" id="musicApp" href="music://music.apple.com/library" data-i18n-aria="nav.music"><span class="ico" data-ic="note"></span></a>
+      <button class="nav" data-view="todo" type="button" data-i18n-aria="nav.todo"><span class="ico" data-ic="todo"></span></button>
+    </div>
+    <div class="rail-foot">
+      <button class="nav util" id="langBtn" type="button" data-i18n-aria="nav.lang"><span class="lang-t" id="langIc">JA</span></button>
+      <button class="nav util theme" id="themeBtn" type="button" data-pref="light" data-i18n-aria="nav.theme">
+        <span class="ico i i-sun" data-ic="sun"></span><span class="ico i i-moon" data-ic="moon"></span>
+      </button>
+    </div>
+  </nav>
+
+  <main class="main">
+
+    <!-- ホーム -->
+    <section class="view active" id="v-home">
+      <div class="card w-clock pressable" data-go="clock" role="button" tabindex="0" data-i18n-aria="nav.clock">
+        <div id="hFlip"></div>
+      </div>
+      <div class="card w-weather pressable" id="hWeather" data-go="weather" role="button" tabindex="0" data-i18n-aria="nav.weather"></div>
+      <div class="card w-todo pressable" id="hTodo" data-go="todo" role="button" tabindex="0" data-i18n-aria="nav.todo"></div>
+    </section>
+
+    <!-- 時計 -->
+    <section class="view" id="v-clock">
+      <div class="card clock-card">
+        <div class="cl-fmt seg" id="fmtSeg" role="group" aria-label="Time format">
+          <button type="button" id="f24" aria-pressed="true">24h</button>
+          <button type="button" id="f12" aria-pressed="false">12h</button>
+        </div>
+        <div id="cFlip"></div>
+      </div>
+    </section>
+
+    <!-- 天気 -->
+    <section class="view" id="v-weather">
+      <div class="card" id="wHero"></div>
+      <div class="card" id="wHourly"></div>
+      <div class="card" id="wWeek"></div>
+      <div class="card" id="wAlert"></div>
+      <div class="tiles">
+        <div class="card tile" id="tSun"></div>
+        <div class="card tile" id="tUv"></div>
+        <div class="card tile" id="tHum"></div>
+        <div class="card tile" id="tPres"></div>
+      </div>
+      <div class="overlay" id="locSheet" hidden>
+        <div class="panel" role="dialog">
+          <h3 data-i18n="w.changeLoc"></h3>
+          <form id="locForm">
+            <input class="in" id="locInput" type="search" data-i18n-ph="w.locPh" enterkeyhint="search" autocomplete="off">
+            <button class="pill primary" type="submit" data-i18n="w.search"></button>
+          </form>
+          <div class="btns" style="justify-content:flex-start">
+            <button class="pill" id="geoBtn" type="button" data-i18n="w.geo"></button>
+            <span class="sp"></span>
+            <button class="pill" id="locClose" type="button" data-i18n="w.close"></button>
+          </div>
+          <p class="hint" id="locMsg" role="status"></p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ToDo -->
+    <section class="view" id="v-todo">
+      <aside class="card tf">
+        <h2>ToDo</h2>
+        <div class="tf-nav" id="tfNav"></div>
+      </aside>
+      <section class="card tm">
+        <div class="tm-head">
+          <div><h2 id="tmTitle"></h2><span class="count" id="tmCount"></span></div>
+          <div class="row">
+            <button class="link" id="clearDone" type="button" hidden data-i18n="td.clearDone"></button>
+            <div class="seg" id="sortSeg" role="group">
+              <button type="button" data-sort="due" aria-pressed="true" data-i18n="td.sortDue"></button>
+              <button type="button" data-sort="pri" aria-pressed="false" data-i18n="td.sortPri"></button>
+              <button type="button" data-sort="new" aria-pressed="false" data-i18n="td.sortNew"></button>
+            </div>
+          </div>
+        </div>
+        <ul class="tlist" id="tlist"></ul>
+        <form class="composer" id="composer" autocomplete="off">
+          <div class="c-row">
+            <input class="in" id="newTitle" type="text" data-i18n-ph="td.newPh" enterkeyhint="done">
+            <button class="plus" type="submit" data-i18n-aria="td.add"><span class="ico" data-ic="plus"></span></button>
+          </div>
+          <div class="c-opts">
+            <button type="button" class="opt" data-pick="date" data-st="comp"><span class="ico" data-ic="calendar"></span><span class="fv"></span></button>
+            <button type="button" class="opt" data-pick="time" data-st="comp"><span class="ico" data-ic="clock"></span><span class="fv"></span></button>
+            <button type="button" class="opt" data-pick="label" data-st="comp"><span class="ico" data-ic="tag"></span><span class="fv"></span></button>
+            <button type="button" class="opt" data-pick="pri" data-st="comp"><span class="ico" data-ic="flag"></span><span class="fv"></span></button>
+          </div>
+          <input class="memo-in" id="newMemo" type="text" data-i18n-ph="td.memoPh">
+        </form>
+      </section>
+
+      <!-- タスク編集 -->
+      <div class="overlay" id="editor" hidden>
+        <div class="panel" role="dialog">
+          <h3 data-i18n="td.edit"></h3>
+          <div class="field"><label for="eTitle" data-i18n="td.title"></label><input class="in" id="eTitle" type="text"></div>
+          <div class="field"><label for="eMemo" data-i18n="td.memo"></label><textarea class="in" id="eMemo" rows="4"></textarea></div>
+          <div class="fields2">
+            <div class="field"><span class="lbl" data-i18n="td.dueDate"></span><button type="button" class="fbtn" data-pick="date" data-st="ed"><span class="ico" data-ic="calendar"></span><span class="fv"></span></button></div>
+            <div class="field"><span class="lbl" data-i18n="td.time"></span><button type="button" class="fbtn" data-pick="time" data-st="ed"><span class="ico" data-ic="clock"></span><span class="fv"></span></button></div>
+            <div class="field"><span class="lbl" data-i18n="td.label"></span><button type="button" class="fbtn" data-pick="label" data-st="ed"><span class="ico" data-ic="tag"></span><span class="fv"></span></button></div>
+            <div class="field"><span class="lbl" data-i18n="td.pri"></span><button type="button" class="fbtn" data-pick="pri" data-st="ed"><span class="ico" data-ic="flag"></span><span class="fv"></span></button></div>
+          </div>
+          <div class="btns">
+            <button class="pill danger" id="eDel" type="button" data-i18n="td.delete"></button>
+            <span class="sp"></span>
+            <button class="pill" id="eCancel" type="button" data-i18n="td.cancel"></button>
+            <button class="pill primary" id="eSave" type="button" data-i18n="td.save"></button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ラベル追加 -->
+      <div class="overlay" id="labelSheet" hidden>
+        <div class="panel" role="dialog">
+          <h3 data-i18n="td.addLabel"></h3>
+          <form id="labelForm"><input class="in" id="lName" type="text" maxlength="16" data-i18n-ph="td.lblName" autocomplete="off"></form>
+          <div class="sw" id="lColors" role="group"></div>
+          <div class="btns"><button class="pill" id="lCancel" type="button" data-i18n="td.cancel"></button><button class="pill primary" id="lSave" type="button" data-i18n="td.add"></button></div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<div class="pop-layer" id="popLayer" hidden></div>
+
+<script>
+(() => {
+  /* ================= 共通 ================= */
+  const $ = id => document.getElementById(id);
+  const pad = n => String(n).padStart(2, '0');
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const store = {
+    get(k, d){ try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+    set(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
+  };
+  function h(tag, attrs = {}, ...kids){
+    const e = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs)) {
+      if (k === 'class') e.className = v;
+      else if (k === 'text') e.textContent = v;
+      else if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+      else if (v !== false && v != null) e.setAttribute(k, v);
+    }
+    for (const c of kids.flat()) { if (c == null || c === false) continue; e.append(c.nodeType ? c : document.createTextNode(c)); }
+    return e;
+  }
+  const ymd = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  const WDJ = ['日','月','火','水','木','金','土'];
+  const WDS = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+  const WDE = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+  const MONE = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+  const MONS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  const ord = n => { const k = n % 100; if (k >= 11 && k <= 13) return n + 'th'; return n + (['th','st','nd','rd'][n % 10] || 'th'); };
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const DELAY = ms => new Promise(r => setTimeout(r, ms));
+
+  /* ===== アイコン(塗りのピクトグラム) ===== */
+  const IC = {
+    home:'<path stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" d="M12 3.2 3.2 11h2.2v8.6h4.6v-5.4h4v5.4h4.6V11h2.2z"/>',
+    clock:'<path fill-rule="evenodd" d="M12 2.5a9.5 9.5 0 1 0 0 19 9.5 9.5 0 0 0 0-19zM11 6.4h2v5.2l3.5 2.1-1 1.7-4.5-2.7z"/>',
+    weather:'<defs><mask id="icmw" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><rect width="24" height="24" fill="#fff"/><g fill="#000" stroke="#000" stroke-width="2.8" stroke-linejoin="round"><circle cx="8.9" cy="16.6" r="3.7"/><circle cx="13.4" cy="13.7" r="4.7"/><circle cx="17.7" cy="16.7" r="3.3"/><rect x="5.2" y="16.6" width="15" height="4.4" rx="2.2"/></g></mask></defs><g mask="url(#icmw)"><circle cx="16.3" cy="7.4" r="3.4"/><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" d="M16.3 1.7v1.2M22 7.4h-1.2M20.3 3.4l-.9.9M12.3 3.4l.9.9"/></g><circle cx="8.9" cy="16.6" r="3.7"/><circle cx="13.4" cy="13.7" r="4.7"/><circle cx="17.7" cy="16.7" r="3.3"/><rect x="5.2" y="16.6" width="15" height="4.4" rx="2.2"/>',
+    note:'<path stroke="currentColor" stroke-width="1" stroke-linejoin="round" d="M8.4 4.9 19.4 2.6v3.7L8.4 8.6z"/><rect x="8.4" y="5" width="2.2" height="12.6" rx="1.1"/><rect x="17.2" y="2.8" width="2.2" height="12.6" rx="1.1"/><ellipse cx="6.8" cy="17.9" rx="3.4" ry="2.7" transform="rotate(-18 6.8 17.9)"/><ellipse cx="15.6" cy="15.7" rx="3.4" ry="2.7" transform="rotate(-18 15.6 15.7)"/>',
+    todo:'<rect x="3" y="4" width="5.4" height="5.4" rx="1.6"/><rect x="10.6" y="5.2" width="10.4" height="3" rx="1.5"/><rect x="3.9" y="15.5" width="3.6" height="3.6" rx="1" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="10.6" y="15.8" width="10.4" height="3" rx="1.5"/>',
+    sun:'<circle cx="12" cy="12" r="4.2"/><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" d="M12 2.8v2.6M12 18.6v2.6M2.8 12h2.6M18.6 12h2.6M5.5 5.5l1.9 1.9M16.6 16.6l1.9 1.9M5.5 18.5l1.9-1.9M16.6 7.4l1.9-1.9"/>',
+    moon:'<path d="M20.5 14.2A8.6 8.6 0 0 1 9.8 3.5 8.6 8.6 0 1 0 20.5 14.2z"/>',
+    pin:'<path fill-rule="evenodd" d="M12 2.5a6.5 6.5 0 0 0-6.5 6.5c0 4.6 6.5 12.5 6.5 12.5S18.5 13.6 18.5 9A6.5 6.5 0 0 0 12 2.5zm0 8.8a2.3 2.3 0 1 1 0-4.6 2.3 2.3 0 0 1 0 4.6z"/>',
+    calendar:'<path fill-rule="evenodd" d="M7 2.5h2v2h6v-2h2v2h1.5A2.5 2.5 0 0 1 21 7v11.5a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 18.5V7a2.5 2.5 0 0 1 2.5-2.5H7zM5 10v8.5a.5.5 0 0 0 .5.5h13a.5.5 0 0 0 .5-.5V10z"/>',
+    tag:'<path fill-rule="evenodd" stroke="currentColor" stroke-width=".8" stroke-linejoin="round" d="M3.4 3.4h7.7L20.6 12.9 12.9 20.6 3.4 11.1zM7.6 6.2a1.8 1.8 0 1 0 0 3.6 1.8 1.8 0 0 0 0-3.6z"/>',
+    flag:'<path stroke="currentColor" stroke-width="1.2" stroke-linejoin="round" d="M5.6 20.6V3.6h1.9v1h10.7l-2.4 3.9 2.4 3.9H7.5v8.2z"/>',
+    star:'<path stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" d="M12 3.2l2.6 5.5 6 .8-4.4 4.2 1.1 6-5.3-2.9-5.3 2.9 1.1-6-4.4-4.2 6-.8z"/>',
+    plus:'<path stroke="currentColor" stroke-width="1" stroke-linejoin="round" d="M10.6 4.2h2.8v6.4H19.8v2.8h-6.4v6.4h-2.8v-6.4H4.2v-2.8h6.4z"/>',
+    chevL:'<path fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" d="M14.8 5.6 8.4 12l6.4 6.4"/>',
+    chevR:'<path fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" d="M9.2 5.6l6.4 6.4-6.4 6.4"/>',
+    all:'<rect x="3" y="5" width="18" height="2.8" rx="1.4"/><rect x="3" y="10.6" width="18" height="2.8" rx="1.4"/><rect x="3" y="16.2" width="18" height="2.8" rx="1.4"/>',
+    open:'<path fill-rule="evenodd" d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zm0 2.6a6.4 6.4 0 1 1 0 12.8 6.4 6.4 0 0 1 0-12.8z"/>',
+    overdue:'<path fill-rule="evenodd" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" d="M12 4 20.8 19.6H3.2zM10.8 9.4v4.8h2.4V9.4zM10.8 15.8v2.2h2.4v-2.2z"/>',
+    done:'<path fill-rule="evenodd" d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM10.5 15.6 7 12.1l1.4-1.4 2.1 2.1 5.1-5.1 1.4 1.4z"/>',
+    x:'<path fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" d="M6.5 6.5l11 11M17.5 6.5l-11 11"/>'
+  };
+  const ic = n => `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${IC[n]}</svg>`;
+  const starSpan = lit => `<span class="${lit ? '' : 'off'}">${ic('star')}</span>`;
+  const starsHTML = (n, all) => all ? [1, 2, 3].map(i => starSpan(i <= n)).join('') : Array.from({ length: n }, () => starSpan(true)).join('');
+  const starsEl = n => { const e = h('span', { class: 'stars', 'aria-label': t('pri.' + n) }); e.innerHTML = starsHTML(n, false); return e; };
+  const CHK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path pathLength="1" d="M5.5 12.5l4.2 4.2L18.8 7.6"/></svg>';
+  document.querySelectorAll('[data-ic]').forEach(el => { el.innerHTML = ic(el.dataset.ic); });
+
+  /* ===== 数字のカウントアップ ===== */
+  const numMemo = {};
+  const fmtNum = (v, f) => f === 'deg' ? deg(v) : f === 'dec1' ? (Math.round(v * 10) / 10).toFixed(1) : String(Math.round(v));
+  function runCounts(root){
+    root.querySelectorAll('[data-count]').forEach(el => {
+      const to = parseFloat(el.dataset.count), key = el.dataset.key || '', f = el.dataset.fmt || 'int';
+      if (!isFinite(to)) return;
+      const from = key in numMemo ? numMemo[key] : (f === 'deg' ? to - 8 : 0);
+      numMemo[key] = to;
+      if (reduce || from === to) { el.textContent = fmtNum(to, f); return; }
+      el.textContent = fmtNum(from, f);
+      const t0 = performance.now(), dur = 900;
+      const step = now => { const k = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - k, 3); el.textContent = fmtNum(from + (to - from) * e, f); if (k < 1) requestAnimationFrame(step); };
+      requestAnimationFrame(step);
+    });
+  }
+
+  /* ================= 言語 ================= */
+  const I18N = {
+    ja: {
+      'nav.home':'ホーム','nav.clock':'時計','nav.weather':'天気','nav.music':'Apple Musicを開く','nav.todo':'ToDo','nav.lang':'言語を切り替え','nav.theme':'ライト/ダークを切り替え',
+      'w.hourly':'1時間ごと','w.weekly':'週間予報','w.alerts':'注意報・警報','w.today':'今日','w.tomorrow':'明日','w.now':'今',
+      'w.high':'最高','w.low':'最低','w.feels':'体感','w.pop':'降水確率','w.wind':'風','w.updated':'更新',
+      'w.sun':'日の出・日の入り','w.moon':'月齢','w.moonDays':'日','w.illum':'輝面比','mp.0':'新月','mp.1':'三日月','mp.2':'上弦の月','mp.3':'満ちゆく月','mp.4':'満月','mp.5':'欠けゆく月','mp.6':'下弦の月','mp.7':'有明の月','w.sunrise':'日の出','w.sunset':'日の入り','w.uv':'紫外線指数','w.uvmax':'今日の最大','w.nodata':'データなし',
+      'w.hum':'湿度','w.dew':'露点','w.pres':'気圧','w.pLow':'低め','w.pMid':'標準','w.pHigh':'高め',
+      'uv.0':'弱い','uv.1':'中程度','uv.2':'強い','uv.3':'非常に強い','uv.4':'極端に強い',
+      'w.loading':'読み込み中…','w.err':'天気を取得できませんでした。<br>ネットワークを確認してください。','w.errHome':'天気を取得できませんでした','w.retry':'再試行',
+      'w.changeLoc':'場所を変更','w.locPh':'都市名で検索(例: 札幌)','w.search':'検索','w.geo':'現在地を使う','w.close':'閉じる',
+      'w.searching':'検索中…','w.notFound':'見つかりませんでした。別の名前で試してください。','w.searchErr':'検索できませんでした。ネットワークを確認してください。',
+      'w.geoNo':'この端末では現在地を使えません。','w.geoing':'現在地を取得中…','w.geoErr':'現在地を取得できませんでした。位置情報の許可を確認してください。','w.here':'現在地',
+      'al.checking':'確認中…','al.unsup':'注意報・警報は日本国内のみ対応しています','al.err':'気象庁の情報を取得できませんでした','al.none':'発表されている注意報・警報はありません',
+      'al.scope':o => `${o}の発表(気象庁)`,'al.b1':'注意報','al.b2':'警報','al.b3':'特別警報',
+      'c.clear':'快晴','c.mostly':'晴れ','c.partly':'晴れ時々くもり','c.cloudy':'くもり','c.fog':'霧','c.drizzle':'霧雨','c.rain':'雨','c.snow':'雪','c.showers':'にわか雨','c.thunder':'雷雨','c.unknown':'—',
+      'td.open':'未完了','td.today':'今日','td.overdue':'期限切れ','td.done':'完了済み','td.all':'すべて','td.yesterday':'昨日','td.labels':'ラベル','td.addLabel':'ラベルを追加',
+      'td.newPh':'新しいタスク','td.memoPh':'メモ(任意)','td.date':'日付','td.time':'時刻','td.label':'ラベル','td.pri':'優先度',
+      'td.sortDue':'期限','td.sortPri':'優先度','td.sortNew':'作成順','td.clearDone':'完了済みを削除','td.edit':'タスクを編集','td.title':'タイトル','td.memo':'メモ','td.dueDate':'期限の日付',
+      'td.delete':'削除','td.cancel':'キャンセル','td.save':'保存','td.ok':'完了','td.clear':'クリア','td.todayBtn':'今日','td.lblName':'ラベル名','td.add':'追加',
+      'td.noLabel':'ラベルなし','pri.0':'なし','pri.1':'低','pri.2':'中','pri.3':'高',
+      'td.empty':'タスクはありません。下の欄から追加できます。','td.emptyDone':'完了したタスクはまだありません。','td.homeEmpty':'タスクはありません','td.homeAllDone':'すべて完了しました',
+      'td.count':n => `${n}件`,'td.remain':(n, o) => `残り ${n}件${o ? `(期限切れ ${o})` : ''}`,'td.delLbl':n => `ラベル「${n}」を削除`,'td.delArm':'削除',
+      'lbl.class':'授業','lbl.research':'研究','lbl.personal':'個人',
+    },
+    en: {
+      'nav.home':'Home','nav.clock':'Clock','nav.weather':'Weather','nav.music':'Open Apple Music','nav.todo':'To-do','nav.lang':'Switch language','nav.theme':'Switch light / dark',
+      'w.hourly':'Hourly','w.weekly':'7-day forecast','w.alerts':'Weather alerts','w.today':'Today','w.tomorrow':'Tmr','w.now':'Now',
+      'w.high':'High','w.low':'Low','w.feels':'Feels like','w.pop':'Precipitation','w.wind':'Wind','w.updated':'Updated',
+      'w.sun':'Sunrise & sunset','w.moon':'Moon age','w.moonDays':'days','w.illum':'Illuminated','mp.0':'New moon','mp.1':'Waxing crescent','mp.2':'First quarter','mp.3':'Waxing gibbous','mp.4':'Full moon','mp.5':'Waning gibbous','mp.6':'Last quarter','mp.7':'Waning crescent','w.sunrise':'Sunrise','w.sunset':'Sunset','w.uv':'UV index','w.uvmax':"Today's max",'w.nodata':'No data',
+      'w.hum':'Humidity','w.dew':'Dew point','w.pres':'Pressure','w.pLow':'Low','w.pMid':'Normal','w.pHigh':'High',
+      'uv.0':'Low','uv.1':'Moderate','uv.2':'High','uv.3':'Very high','uv.4':'Extreme',
+      'w.loading':'Loading…','w.err':"Couldn't load the weather.<br>Check your connection.",'w.errHome':"Couldn't load the weather",'w.retry':'Retry',
+      'w.changeLoc':'Change location','w.locPh':'Search a city (e.g. Sapporo)','w.search':'Search','w.geo':'Use current location','w.close':'Close',
+      'w.searching':'Searching…','w.notFound':'No match found. Try another name.','w.searchErr':"Couldn't search. Check your connection.",
+      'w.geoNo':'Location is not available on this device.','w.geoing':'Getting your location…','w.geoErr':"Couldn't get your location. Check the permission.",'w.here':'Current location',
+      'al.checking':'Checking…','al.unsup':'Alerts are available in Japan only','al.err':"Couldn't load JMA alerts",'al.none':'No active advisories or warnings',
+      'al.scope':o => `JMA · ${o}`,'al.b1':'Advisory','al.b2':'Warning','al.b3':'Emergency',
+      'c.clear':'Clear','c.mostly':'Mostly clear','c.partly':'Partly cloudy','c.cloudy':'Cloudy','c.fog':'Fog','c.drizzle':'Drizzle','c.rain':'Rain','c.snow':'Snow','c.showers':'Showers','c.thunder':'Thunderstorm','c.unknown':'—',
+      'td.open':'Open','td.today':'Today','td.overdue':'Overdue','td.done':'Completed','td.all':'All','td.yesterday':'Yesterday','td.labels':'Labels','td.addLabel':'Add label',
+      'td.newPh':'New task','td.memoPh':'Notes (optional)','td.date':'Date','td.time':'Time','td.label':'Label','td.pri':'Priority',
+      'td.sortDue':'Due','td.sortPri':'Priority','td.sortNew':'Newest','td.clearDone':'Delete completed','td.edit':'Edit task','td.title':'Title','td.memo':'Notes','td.dueDate':'Due date',
+      'td.delete':'Delete','td.cancel':'Cancel','td.save':'Save','td.ok':'Done','td.clear':'Clear','td.todayBtn':'Today','td.lblName':'Label name','td.add':'Add',
+      'td.noLabel':'No label','pri.0':'None','pri.1':'Low','pri.2':'Medium','pri.3':'High',
+      'td.empty':'No tasks yet. Add one below.','td.emptyDone':'Nothing completed yet.','td.homeEmpty':'No tasks','td.homeAllDone':'All done',
+      'td.count':n => `${n} ${n === 1 ? 'task' : 'tasks'}`,'td.remain':(n, o) => `${n} left${o ? ` (${o} overdue)` : ''}`,'td.delLbl':n => `Delete label "${n}"`,'td.delArm':'Delete',
+      'lbl.class':'Class','lbl.research':'Research','lbl.personal':'Personal',
+    }
+  };
+  let lang = store.get('dash.lang', null);
+  if (lang !== 'ja' && lang !== 'en') lang = (navigator.language || 'ja').toLowerCase().startsWith('ja') ? 'ja' : 'en';
+  const t = (k, ...a) => { const v = I18N[lang][k] ?? I18N.ja[k] ?? k; return typeof v === 'function' ? v(...a) : v; };
+
+  function applyStaticLang(){
+    document.documentElement.lang = lang;
+    document.querySelectorAll('[data-i18n]').forEach(el => { el.textContent = t(el.dataset.i18n); });
+    document.querySelectorAll('[data-i18n-ph]').forEach(el => { el.placeholder = t(el.dataset.i18nPh); });
+    document.querySelectorAll('[data-i18n-aria]').forEach(el => { const s = t(el.dataset.i18nAria); el.setAttribute('aria-label', s); el.setAttribute('title', s); });
+    $('langIc').textContent = lang === 'ja' ? 'JA' : 'EN';
+    document.title = lang === 'ja' ? 'ダッシュボード' : 'Dashboard';
+  }
+
+  /* ================= テーマ(波紋で切り替え) ================= */
+  let themePref = document.documentElement.dataset.eff === 'dark' ? 'dark' : 'light';
+  function applyTheme(){
+    document.documentElement.dataset.eff = themePref;
+    $('themeColor').setAttribute('content', themePref === 'dark' ? '#272b2e' : '#dde2e0');
+    $('themeBtn').dataset.pref = themePref;
+  }
+  async function switchTheme(btn){
+    const next = themePref === 'dark' ? 'light' : 'dark';
+    const r = btn.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+    const end = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+    const commit = () => { themePref = next; store.set('dash.theme', themePref); applyTheme(); };
+    btn.classList.remove('spin'); void btn.offsetWidth; btn.classList.add('spin');
+    const root = document.documentElement;
+    if (reduce) { commit(); return; }
+    root.classList.add('no-tr');
+    if (document.startViewTransition) {
+      try {
+        const vt = document.startViewTransition(commit);
+        await vt.ready;
+        root.animate({ clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${end}px at ${x}px ${y}px)`] },
+          { duration: 850, easing: 'cubic-bezier(.45,.05,.2,1)', pseudoElement: '::view-transition-new(root)' });
+        await vt.finished;
+      } catch { commit(); }
+    } else {
+      // 代替: 新しい背景色の円が広がってから切り替える
+      const bg = next === 'dark' ? '#272b2e' : '#dde2e0';
+      if (!Element.prototype.animate) { commit(); root.classList.remove('no-tr'); return; }
+      const ov = h('div', { class: 'ripple' });
+      ov.style.background = bg;
+      ov.style.clipPath = `circle(0px at ${x}px ${y}px)`;
+      document.body.append(ov);
+      const a = ov.animate({ clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${end}px at ${x}px ${y}px)`] }, { duration: 650, easing: 'cubic-bezier(.45,.05,.2,1)', fill: 'forwards' });
+      await a.finished.catch(() => {});
+      commit();
+      await ov.animate({ opacity: [1, 0] }, { duration: 320, fill: 'forwards' }).finished.catch(() => {});
+      ov.remove();
+    }
+    root.classList.remove('no-tr');
+  }
+  $('themeBtn').addEventListener('click', e => switchTheme(e.currentTarget));
+  applyTheme();
+
+  /* ================= 動くガラス(インジケーター) ================= */
+  const sliders = [];
+  function makeGlass(container, getActive, opts = {}){
+    const ind = h('i', { class: 'glass-ind' + (opts.soft ? ' soft' : ''), 'aria-hidden': 'true' });
+    if (opts.radius) ind.style.setProperty('--gr', opts.radius);
+    container.prepend(ind);
+    const s = { container, ind, getActive, last: null };
+    sliders.push(s);
+    return s;
+  }
+  function glassRect(s){
+    const a = s.getActive();
+    if (!a || !a.isConnected || !a.offsetParent) return null;
+    const c = s.container.getBoundingClientRect(), r = a.getBoundingClientRect();
+    return { l: r.left - c.left + s.container.scrollLeft, t: r.top - c.top + s.container.scrollTop, w: r.width, h: r.height };
+  }
+  function placeGlass(s, animate){
+    const n = glassRect(s), ind = s.ind;
+    if (!n) { ind.style.opacity = '0'; s.last = null; return; }
+    ind.style.opacity = '1';
+    const set = r => { ind.style.left = r.l + 'px'; ind.style.top = r.t + 'px'; ind.style.width = r.w + 'px'; ind.style.height = r.h + 'px'; };
+    const o = s.last;
+    s.last = n;
+    if (!animate || reduce || !o || !ind.animate || (o.l === n.l && o.t === n.t && o.w === n.w && o.h === n.h)) {
+      if (ind.getAnimations) ind.getAnimations().forEach(a => a.cancel());
+      set(n); return;
+    }
+    // 形は変えず、ガラスのレンズが少し浮き上がりながら滑って移動する
+    const fr = r => ({ left: r.l + 'px', top: r.t + 'px', width: r.w + 'px', height: r.h + 'px' });
+    set(n);
+    ind.animate([
+      { ...fr(o), transform: 'scale(1)' },
+      { transform: 'scale(1.12)', offset: .4 },
+      { ...fr(n), transform: 'scale(1)' }
+    ], { duration: 640, easing: 'cubic-bezier(.34,1.2,.5,1)' });
+  }
+  const placeAllGlass = animate => sliders.forEach(s => placeGlass(s, animate));
+  const glassRail = makeGlass($('railNav'), () => $('railNav').querySelector('.nav.active'));
+  const glassFmt = makeGlass($('fmtSeg'), () => $('fmtSeg').querySelector('[aria-pressed="true"]'), { soft: true, radius: '999px' });
+  const glassSort = makeGlass($('sortSeg'), () => $('sortSeg').querySelector('[aria-pressed="true"]'), { soft: true, radius: '999px' });
+  const glassTf = makeGlass($('tfNav'), () => $('tfNav').querySelector('.tf-item.active'), { radius: '14px' });
+  window.addEventListener('resize', () => placeAllGlass(false));
+
+  /* ================= 画面切替 ================= */
+  const VIEWS = ['home', 'clock', 'weather', 'todo'];
+  let view = 'home';
+  function go(v){
+    if (!VIEWS.includes(v)) v = 'home';
+    view = v;
+    document.querySelectorAll('.view').forEach(el => el.classList.toggle('active', el.id === 'v-' + v));
+    document.querySelectorAll('.nav[data-view]').forEach(b => {
+      const on = b.dataset.view === v;
+      b.classList.toggle('active', on);
+      on ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current');
+    });
+    placeGlass(glassRail, true);
+    requestAnimationFrame(() => placeAllGlass(false));
+    setTimeout(() => placeAllGlass(false), 760);
+    requestAnimationFrame(() => placeSunPage(false)); setTimeout(() => placeSunPage(false), 800);
+    closePop(true);
+    try { history.replaceState(null, '', '#' + v); } catch {}
+  }
+  document.querySelectorAll('.nav[data-view]').forEach(b => b.addEventListener('click', () => go(b.dataset.view)));
+  document.querySelectorAll('[data-go]').forEach(el => {
+    el.addEventListener('click', e => { e.stopPropagation(); go(el.dataset.go); });
+    if (el.tagName !== 'BUTTON') el.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(el.dataset.go); } });
+  });
+  window.addEventListener('hashchange', () => go(location.hash.slice(1)));
+  document.querySelectorAll('.view').forEach(v => [...v.querySelectorAll('.card')].forEach((c, i) => c.style.setProperty('--i', i)));
+
+  // 光源がポインタに合わせてゆっくり動き、面の影の向きが変わる(カードを出入りしても途切れない)
+  const lights = new Map(); let lightRaf = 0;
+  function lightStep(){
+    let busy = false;
+    for (const [c, st] of [...lights]) {
+      st.x += (st.tx - st.x) * .14; st.y += (st.ty - st.y) * .14;
+      c.style.setProperty('--lx', st.x.toFixed(3)); c.style.setProperty('--ly', st.y.toFixed(3));
+      if (Math.abs(st.tx - st.x) > .003 || Math.abs(st.ty - st.y) > .003) busy = true;
+      else if (st.tx === 1 && st.ty === 1) { lights.delete(c); c.style.removeProperty('--lx'); c.style.removeProperty('--ly'); }
+    }
+    lightRaf = busy ? requestAnimationFrame(lightStep) : 0;
+  }
+  document.addEventListener('pointermove', e => {
+    if (e.pointerType === 'touch') return;
+    const c = e.target.closest && e.target.closest('.card');
+    for (const [k, st] of lights) if (k !== c) { st.tx = 1; st.ty = 1; }
+    if (c) {
+      const r = c.getBoundingClientRect();
+      let st = lights.get(c);
+      if (!st) { st = { x: 1, y: 1, tx: 1, ty: 1 }; lights.set(c, st); }
+      const nx = ((r.left + r.width / 2) - e.clientX) / (r.width / 2), ny = ((r.top + r.height / 2) - e.clientY) / (r.height / 2);
+      st.tx = 1 + Math.max(-1, Math.min(1, nx)) * .45; st.ty = 1 + Math.max(-1, Math.min(1, ny)) * .45;
+    }
+    if (!lightRaf && lights.size) lightRaf = requestAnimationFrame(lightStep);
+  }, { passive: true });
+  document.addEventListener('pointerleave', () => { for (const st of lights.values()) { st.tx = 1; st.ty = 1; } if (!lightRaf && lights.size) lightRaf = requestAnimationFrame(lightStep); });
+
+  /* ================= オーバーレイ(閉じるアニメーション付き) ================= */
+  function showOverlay(el){ el.classList.remove('closing'); el.hidden = false; }
+  function hideOverlay(el, after){
+    if (el.hidden || el.classList.contains('closing')) return;
+    el.classList.add('closing');
+    setTimeout(() => { el.hidden = true; el.classList.remove('closing'); after && after(); }, reduce ? 0 : 270);
+  }
+
+  /* ================= ポップオーバー ================= */
+  let pop = null;
+  function closePop(instant){
+    if (!pop) return;
+    const { el, layer } = pop; pop = null;
+    const done = () => { if (pop) return; layer.hidden = true; layer.textContent = ''; };
+    if (instant || reduce) { done(); return; }
+    el.classList.add('closing'); setTimeout(done, 210);
+  }
+  function openPop(anchor, content, width){
+    closePop(true);
+    const layer = $('popLayer');
+    layer.textContent = ''; layer.hidden = false;
+    const el = h('div', { class: 'pop' }, content);
+    el.style.width = width + 'px'; el.style.visibility = 'hidden';
+    layer.append(el);
+    const a = anchor.getBoundingClientRect(), pw = el.offsetWidth, ph = el.offsetHeight;
+    const left = Math.min(Math.max(12, a.left + a.width / 2 - pw / 2), innerWidth - pw - 12);
+    let top = a.top - ph - 12, up = true;
+    if (top < 12) { top = a.bottom + 12; up = false; }
+    if (top + ph > innerHeight - 12) top = Math.max(12, innerHeight - ph - 12);
+    el.style.left = left + 'px'; el.style.top = top + 'px';
+    el.style.transformOrigin = `${a.left + a.width / 2 - left}px ${up ? '100%' : '0%'}`;
+    el.style.visibility = '';
+    pop = { el, layer };
+  }
+  $('popLayer').addEventListener('click', e => { if (e.target === $('popLayer')) closePop(); });
+
+  function makeWheel(items, value, onChange, cls = '', opts = {}){
+    const ITEM = 44, n = items.length, loop = !!opts.loop, copies = loop ? (opts.copies || 5) : 1;
+    const total = n * copies, base = loop ? Math.floor(copies / 2) * n : 0;
+    const el = h('div', { class: 'wheel ' + cls });
+    const track = h('div', { class: 'wheel-track', role: 'listbox' });
+    const inner = h('div', { class: 'wheel-inner' });
+    track.append(inner);
+    el.append(h('div', { class: 'wheel-band' }), track);
+    let idx = Math.max(0, items.findIndex(i => i.value === value)), lock = true, timer = 0, raf = 0, win = [0, -1];
+    const nodes = [];
+    for (let c = 0; c < copies; c++) items.forEach((it, i) => {
+      const gi = c * n + i;
+      const nd = h('div', { class: 'wheel-item', role: 'option', onclick: () => go2(gi, true) });
+      if (it.dot) { const d = h('i', { class: 'dot' }); d.style.background = it.dot; nd.append(d); }
+      if (it.stars != null) { const sp = h('span', { class: 'stars' }); sp.innerHTML = starsHTML(it.stars, true); nd.append(sp); }
+      nd.append(h('span', { text: it.label }));
+      inner.append(nd); nodes.push(nd);
+    });
+    function paint(){
+      raf = 0;
+      const p = track.scrollTop / ITEM;
+      const lo = Math.max(0, Math.floor(p) - 4), hi = Math.min(total - 1, Math.ceil(p) + 4), sel = Math.round(p);
+      for (let i = win[0]; i <= win[1]; i++) if ((i < lo || i > hi) && nodes[i]) { const nd = nodes[i]; nd.style.opacity = ''; nd.style.transform = ''; nd.classList.remove('on'); }
+      for (let i = lo; i <= hi; i++) {
+        const dd = Math.abs(i - p), nd = nodes[i];
+        nd.style.opacity = String(Math.max(.2, 1 - dd * .3));
+        nd.style.transform = `scale(${Math.max(.8, 1 - dd * .09)})`;
+        nd.classList.toggle('on', i === sel);
+      }
+      win = [lo, hi];
+    }
+    function go2(i, smooth){ if (track.scrollTo) track.scrollTo({ top: i * ITEM, behavior: smooth && !reduce ? 'smooth' : 'auto' }); else track.scrollTop = i * ITEM; }
+    track.addEventListener('scroll', () => {
+      if (!raf) raf = requestAnimationFrame(paint);
+      if (lock) return;
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        const i = Math.min(total - 1, Math.max(0, Math.round(track.scrollTop / ITEM))), k = i % n;
+        if (k !== idx) { idx = k; onChange(items[k].value); }
+        if (loop && (i < n || i >= total - n)) { lock = true; track.scrollTop = (base + k) * ITEM; requestAnimationFrame(() => { lock = false; }); }
+      }, 90);
+    }, { passive: true });
+    // 端まで来たら、ぐいっと伸びて、離すと縮む
+    if (!loop) {
+      const stretch = (sc, origin) => { inner.style.transformOrigin = origin; inner.style.transform = sc === 1 ? '' : `scaleY(${sc.toFixed(3)})`; };
+      const release = () => { inner.style.transition = 'transform .6s cubic-bezier(.34,1.6,.4,1)'; stretch(1, inner.style.transformOrigin); setTimeout(() => { inner.style.transition = ''; }, 660); };
+      let lastY = 0, anchor = 0, mode = 0, wt = 0;
+      track.addEventListener('touchstart', e => { lastY = e.touches[0].clientY; mode = 0; inner.style.transition = ''; }, { passive: true });
+      track.addEventListener('touchmove', e => {
+        const y = e.touches[0].clientY, max = track.scrollHeight - track.clientHeight;
+        if (!mode) {
+          if (track.scrollTop <= 0 && y > lastY) { mode = -1; anchor = lastY; }
+          else if (track.scrollTop >= max - 1 && y < lastY) { mode = 1; anchor = lastY; }
+        }
+        if (mode) {
+          const d = mode === -1 ? y - anchor : anchor - y;
+          if (d <= 0) { mode = 0; stretch(1, '50% 0'); }
+          else { e.preventDefault(); stretch(1 + .6 * (1 - Math.exp(-d / 150)), mode === -1 ? '50% 0' : '50% 100%'); }
+        }
+        lastY = y;
+      }, { passive: false });
+      const end = () => { if (mode) { release(); mode = 0; } };
+      track.addEventListener('touchend', end); track.addEventListener('touchcancel', end);
+      track.addEventListener('wheel', e => {
+        const max = track.scrollHeight - track.clientHeight;
+        const top = track.scrollTop <= 0 && e.deltaY < 0, bot = track.scrollTop >= max - 1 && e.deltaY > 0;
+        if (!top && !bot) return;
+        inner.style.transition = '';
+        stretch(1 + Math.min(.35, Math.abs(e.deltaY) / 260), top ? '50% 0' : '50% 100%');
+        clearTimeout(wt); wt = setTimeout(release, 120);
+      }, { passive: true });
+    }
+    el.init = () => { track.scrollTop = (base + idx) * ITEM; paint(); setTimeout(() => { lock = false; }, 80); };
+    el.current = () => items[idx].value;
+    return el;
+  }
+
+  function buildCalendar(value, onPick){
+    const sel = value || '';
+    let cur = sel ? new Date(sel + 'T00:00:00') : new Date();
+    cur = new Date(cur.getFullYear(), cur.getMonth(), 1);
+    const title = h('div', { class: 'cal-title' });
+    const grid = h('div', { class: 'cal-grid' });
+    const prev = h('button', { type: 'button', class: 'cal-nav', 'aria-label': 'Previous month', onclick: () => move(-1) });
+    const next = h('button', { type: 'button', class: 'cal-nav', 'aria-label': 'Next month', onclick: () => move(1) });
+    prev.innerHTML = '<span class="ico">' + ic('chevL') + '</span>'; next.innerHTML = '<span class="ico">' + ic('chevR') + '</span>';
+    const wd = h('div', { class: 'cal-wd' }, (lang === 'ja' ? WDJ : ['Su','Mo','Tu','We','Th','Fr','Sa']).map(x => h('span', { text: x })));
+    function move(d){ cur = new Date(cur.getFullYear(), cur.getMonth() + d, 1); draw(d); }
+    function draw(dir){
+      title.textContent = lang === 'ja' ? `${cur.getFullYear()}年${cur.getMonth() + 1}月` : `${MONE[cur.getMonth()]} ${cur.getFullYear()}`;
+      grid.textContent = '';
+      const start = new Date(cur.getFullYear(), cur.getMonth(), 1 - cur.getDay()), td = ymd(new Date());
+      for (let i = 0; i < 42; i++) {
+        const d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i), key = ymd(d);
+        grid.append(h('button', { type: 'button', class: 'cal-d' + (d.getMonth() !== cur.getMonth() ? ' out' : '') + (key === td ? ' today' : '') + (key === sel ? ' sel' : ''), text: String(d.getDate()), onclick: () => onPick(key) }));
+      }
+      grid.classList.remove('l', 'r'); void grid.offsetWidth;
+      if (dir) grid.classList.add(dir > 0 ? 'r' : 'l');
+    }
+    draw(0);
+    return h('div', {},
+      h('div', { class: 'cal-head' }, prev, title, next), wd, grid,
+      h('div', { class: 'pop-foot' },
+        h('button', { type: 'button', class: 'link', text: t('td.clear'), onclick: () => onPick('') }),
+        h('button', { type: 'button', class: 'link', text: t('td.todayBtn'), onclick: () => onPick(ymd(new Date())) })));
+  }
+
+  /* ================= ToDo 状態(ピッカーから使う) ================= */
+  const LABEL_COLORS = ['#ff453a','#ff9f0a','#ffd60a','#30d158','#5ac8fa','#0a84ff','#bf5af2','#ff375f'];
+  let labels = store.get('dash.labels', null);
+  if (!Array.isArray(labels)) labels = [
+    { id: 'l1', name: '授業', key: 'class', color: '#0a84ff' },
+    { id: 'l2', name: '研究', key: 'research', color: '#bf5af2' },
+    { id: 'l3', name: '個人', key: 'personal', color: '#30d158' }
+  ];
+  labels.forEach(l => { if (!l.key) { if (l.id === 'l1' && l.name === '授業') l.key = 'class'; if (l.id === 'l2' && l.name === '研究') l.key = 'research'; if (l.id === 'l3' && l.name === '個人') l.key = 'personal'; } });
+  const labelOf = id => labels.find(l => l.id === id);
+  const lname = l => l.key ? t('lbl.' + l.key) : l.name;
+  const comp = { date: '', time: '', label: '', pri: 0 };
+  const ed = { date: '', time: '', label: '', pri: 0 };
+  const stOf = { comp, ed };
+  const PRI_MARK = ['', '!', '!!', '!!!'];
+
+  function dueStr(date, time){
+    if (!date) return '';
+    const n = new Date(); n.setHours(0, 0, 0, 0);
+    const d = new Date(date + 'T00:00:00');
+    const diff = Math.round((d - n) / 86400000);
+    let s = diff === 0 ? t('td.today') : diff === 1 ? t('w.tomorrow') : diff === -1 ? t('td.yesterday')
+      : (lang === 'ja' ? `${d.getMonth() + 1}/${d.getDate()}(${WDJ[d.getDay()]})` : `${WDS[d.getDay()]}, ${MONS[d.getMonth()]} ${d.getDate()}`);
+    if (time) s += ' ' + time;
+    return s;
+  }
+  const fields = [];
+  function fieldText(kind, st){
+    if (kind === 'date') return st.date ? dueStr(st.date, '') : t('td.date');
+    if (kind === 'time') return st.time || t('td.time');
+    if (kind === 'label') { const l = labelOf(st.label); return l ? lname(l) : t('td.label'); }
+    return st.pri ? t('pri.' + st.pri) : t('td.pri');
+  }
+  function fieldSet(kind, st){ return kind === 'date' ? !!st.date : kind === 'time' ? !!st.time : kind === 'label' ? !!labelOf(st.label) : !!st.pri; }
+  function refreshFields(){
+    for (const f of fields) {
+      const fv = f.btn.querySelector('.fv');
+      if (f.kind === 'pri' && f.st.pri) fv.innerHTML = `<span class="stars" aria-label="${esc(t('pri.' + f.st.pri))}">${starsHTML(f.st.pri, false)}</span>`;
+      else fv.textContent = fieldText(f.kind, f.st);
+      f.btn.classList.toggle('set', fieldSet(f.kind, f.st));
+    }
+  }
+  document.querySelectorAll('[data-pick]').forEach(btn => {
+    const f = { btn, kind: btn.dataset.pick, st: stOf[btn.dataset.st] };
+    fields.push(f);
+    btn.addEventListener('click', () => openPicker(f));
+  });
+  function openPicker({ btn, kind, st }){
+    if (pop && pop.anchor === btn) { closePop(); return; }
+    let content, width = 300; const wheels = [];
+    if (kind === 'date') {
+      width = 334;
+      content = buildCalendar(st.date, v => { st.date = v; if (!v) st.time = ''; refreshFields(); closePop(); });
+    } else if (kind === 'time') {
+      width = 268;
+      const now = new Date();
+      let [hh, mm] = st.time ? st.time.split(':').map(Number) : [now.getHours(), now.getMinutes()];
+      const commit = () => { st.time = `${pad(hh)}:${pad(mm)}`; if (!st.date) st.date = ymd(new Date()); refreshFields(); };
+      const wh = makeWheel(Array.from({ length: 24 }, (_, i) => ({ value: i, label: pad(i) })), hh, v => { hh = v; commit(); }, '', { loop: true, copies: 7 });
+      const wm = makeWheel(Array.from({ length: 60 }, (_, i) => ({ value: i, label: pad(i) })), mm, v => { mm = v; commit(); }, '', { loop: true, copies: 5 });
+      wheels.push(wh, wm);
+      content = h('div', {}, h('div', { class: 'wheels' }, wh, h('span', { class: 'sep', text: ':' }), wm),
+        h('div', { class: 'pop-foot' },
+          h('button', { type: 'button', class: 'link', text: t('td.clear'), onclick: () => { st.time = ''; refreshFields(); closePop(); } }),
+          h('button', { type: 'button', class: 'link', text: t('td.ok'), onclick: () => { if (!st.time) commit(); closePop(); } })));
+    } else if (kind === 'label') {
+      width = 262;
+      const items = [{ value: '', label: t('td.noLabel') }, ...labels.map(l => ({ value: l.id, label: lname(l), dot: l.color }))];
+      const w = makeWheel(items, st.label, v => { st.label = v; refreshFields(); }, 'wide');
+      wheels.push(w);
+      content = h('div', {}, h('div', { class: 'wheels' }, w), h('div', { class: 'pop-foot' }, h('span'), h('button', { type: 'button', class: 'link', text: t('td.ok'), onclick: closePop })));
+    } else {
+      width = 262;
+      const items = [0, 1, 2, 3].map(i => ({ value: i, label: t('pri.' + i), stars: i }));
+      const w = makeWheel(items, st.pri, v => { st.pri = v; refreshFields(); }, 'wide');
+      wheels.push(w);
+      content = h('div', {}, h('div', { class: 'wheels' }, w), h('div', { class: 'pop-foot' }, h('span'), h('button', { type: 'button', class: 'link', text: t('td.ok'), onclick: closePop })));
+    }
+    openPop(btn, content, width);
+    pop.anchor = btn;
+    requestAnimationFrame(() => wheels.forEach(w => w.init()));
+  }
+
+  /* ================= フリップ時計 ================= */
+  function makeFlipCard(){
+    const el = h('div', { class: 'flip' });
+    el.innerHTML = '<div class="half top"><span></span></div><div class="half bottom"><span></span></div><div class="leaf top"><span></span></div><div class="leaf bottom"><span></span></div>';
+    const sp = el.querySelectorAll('span');
+    const o = h('div', { class: 'fo' }); el.append(o);
+    return { el, o, topNew: sp[0], botOld: sp[1], leafOld: sp[2], leafNew: sp[3], v: null, t: 0 };
+  }
+  function setDigit(d, v){
+    if (d.v === v) return;
+    if (d.v == null || reduce || document.hidden) {
+      d.topNew.textContent = d.botOld.textContent = d.leafOld.textContent = d.leafNew.textContent = v;
+      d.v = v; return;
+    }
+    d.topNew.textContent = v;
+    d.leafOld.textContent = d.v;
+    d.leafNew.textContent = v;
+    d.v = v;
+    d.el.classList.remove('go'); void d.el.offsetWidth; d.el.classList.add('go');
+    clearTimeout(d.t);
+    d.t = setTimeout(() => { d.botOld.textContent = v; d.el.classList.remove('go'); }, 640);
+  }
+  function makeFlipClock(host){
+    host.classList.add('fc');
+    const hr = makeFlipCard(), mn = makeFlipCard(), sc = makeFlipCard();
+    const date = h('span', { class: 'd' }), ampm = h('span', { class: 'ap' });
+    const wd = h('span', { class: 'd' });
+    hr.o.append(date, ampm); mn.o.append(wd, h('div', { class: 'sc-wrap' }, sc.el));
+    host.append(hr.el, mn.el);
+    host.setAttribute('role', 'timer');
+    return { hr, mn, sc, date, ampm, wd, host };
+  }
+  const flips = [makeFlipClock($('hFlip')), makeFlipClock($('cFlip'))];
+  let h12 = store.get('dash.h12', false);
+  function applyFmt(animate){
+    $('f24').setAttribute('aria-pressed', String(!h12));
+    $('f12').setAttribute('aria-pressed', String(h12));
+    placeGlass(glassFmt, animate);
+  }
+  $('f24').addEventListener('click', () => { h12 = false; store.set('dash.h12', h12); applyFmt(true); tick(); });
+  $('f12').addEventListener('click', () => { h12 = true;  store.set('dash.h12', h12); applyFmt(true); tick(); });
+
+  function tick(){
+    const now = new Date();
+    let hh = now.getHours(); const mm = now.getMinutes(), ss = now.getSeconds();
+    let ap = '';
+    if (h12) { ap = hh >= 12 ? 'PM' : 'AM'; hh = hh % 12 || 12; }
+    // 年月日・曜日は英語表記(カードの上部中央)
+    const dateStr = `${MONE[now.getMonth()]} ${now.getDate()}, ${now.getFullYear()}`;
+    for (const f of flips) {
+      setDigit(f.hr, pad(hh)); setDigit(f.mn, pad(mm));
+      f.date.textContent = dateStr; f.wd.textContent = WDE[now.getDay()];
+      f.ampm.textContent = ap;
+      setDigit(f.sc, pad(ss));
+      f.host.setAttribute('aria-label', `${pad(hh)}:${pad(mm)} ${ap}`.trim());
+    }
+  }
+  tick();
+  setInterval(tick, 500);
+
+  /* ================= 天気アイコン(独自デザイン) ================= */
+  const wiCloud = c => `<g class="${c}"><circle cx="23" cy="36" r="9"/><circle cx="35" cy="29" r="13"/><circle cx="47" cy="37" r="8"/><rect x="14" y="36" width="41" height="14" rx="7"/></g>`;
+  function wiSun(anim){
+    const spin = anim ? '<animateTransform attributeName="transform" type="rotate" from="0 32 32" to="360 32 32" dur="40s" repeatCount="indefinite"/>' : '';
+    return `<g class="wi-rays wa-s" stroke-width="4.2" stroke-linecap="round" fill="none"><path d="M32 7v6M32 51v6M7 32h6M51 32h6M14.6 14.6l4.2 4.2M45.2 45.2l4.2 4.2M14.6 49.4l4.2-4.2M45.2 18.8l4.2-4.2"/>${spin}</g><circle class="wa" cx="32" cy="32" r="12"/>`;
+  }
+  const wiMoon = () => `<path class="wm" d="M44 12A21 21 0 1 0 52 44A17 17 0 0 1 44 12Z"/><g class="wi-star wm"><circle cx="50" cy="22" r="2.2"/><circle cx="55" cy="33" r="1.6"/></g>`;
+  const wiDrops = (n, long) => [21, 30, 39, 48].slice(0, n).map((x, i) => `<path class="wi-drop wk-s" style="animation-delay:${i * .22}s" d="M${x} 47l-2.4 ${long ? 10 : 6.5}" stroke-width="4" stroke-linecap="round" fill="none"/>`).join('');
+  const wiFlakes = () => [[24, 52], [34, 58], [44, 52]].map(([x, y], i) => `<circle class="wi-flake wk" style="animation-delay:${i * .4}s" cx="${x}" cy="${y}" r="2.9"/>`).join('');
+  function wicon(kind, anim = true){
+    let g = '';
+    switch (kind) {
+      case 'clear-day': g = wiSun(anim); break;
+      case 'clear-night': g = wiMoon(); break;
+      case 'partly-day': g = `<g transform="translate(-2 -3) scale(.72)">${wiSun(anim)}</g><g transform="translate(5 9) scale(.88)">${wiCloud('wc')}</g>`; break;
+      case 'partly-night': g = `<g transform="translate(-4 -4) scale(.7)">${wiMoon()}</g><g transform="translate(5 9) scale(.88)">${wiCloud('wc')}</g>`; break;
+      case 'cloudy': g = `<g transform="translate(-7 -6) scale(.8)">${wiCloud('wb')}</g><g transform="translate(4 4) scale(.92)">${wiCloud('wc')}</g>`; break;
+      case 'fog': g = `<g transform="translate(0 -8)">${wiCloud('wc')}</g><g class="wi-fog wk-s" stroke-width="4" stroke-linecap="round" fill="none"><path d="M12 47h40"/><path d="M18 54h34"/><path d="M12 61h26"/></g>`; break;
+      case 'drizzle': g = `<g transform="translate(0 -6)">${wiCloud('wr')}</g>${wiDrops(3, false)}`; break;
+      case 'rain': g = `<g transform="translate(0 -6)">${wiCloud('wr')}</g>${wiDrops(4, true)}`; break;
+      case 'showers': g = `<g transform="translate(-2 -6) scale(.7)">${wiSun(anim)}</g><g transform="translate(5 1) scale(.88)">${wiCloud('wr')}</g>${wiDrops(3, false)}`; break;
+      case 'snow': g = `<g transform="translate(0 -6)">${wiCloud('wr')}</g>${wiFlakes()}`; break;
+      case 'thunder': g = `<g transform="translate(0 -7)">${wiCloud('ws')}</g><path class="wi-bolt wa wa-s" stroke-width="3" stroke-linejoin="round" d="M36 39L27 53H33.5L31 62L42.5 46.5H36L40 39Z"/>`; break;
+      default: g = `<g transform="translate(0 -2)">${wiCloud('wr')}</g>`;
+    }
+    return `<svg class="wi k-${kind}${anim ? '' : ' still'}" viewBox="0 0 64 64" aria-hidden="true">${g}</svg>`;
+  }
+  function wcond(c, day = true){
+    if (c === 0) return { k: day ? 'clear-day' : 'clear-night', c: 'clear' };
+    if (c === 1) return { k: day ? 'clear-day' : 'clear-night', c: 'mostly' };
+    if (c === 2) return { k: day ? 'partly-day' : 'partly-night', c: 'partly' };
+    if (c === 3) return { k: 'cloudy', c: 'cloudy' };
+    if (c === 45 || c === 48) return { k: 'fog', c: 'fog' };
+    if ([51, 53, 55, 56, 57].includes(c)) return { k: 'drizzle', c: 'drizzle' };
+    if ([61, 63, 65, 66, 67].includes(c)) return { k: 'rain', c: 'rain' };
+    if ([71, 73, 75, 77, 85, 86].includes(c)) return { k: 'snow', c: 'snow' };
+    if ([80, 81, 82].includes(c)) return { k: day ? 'showers' : 'rain', c: 'showers' };
+    if ([95, 96, 99].includes(c)) return { k: 'thunder', c: 'thunder' };
+    return { k: 'unknown', c: 'unknown' };
+  }
+
+  /* ================= 天気 ================= */
+  const DEFAULT_LOC = { nameJa: '帯広', nameEn: 'Obihiro', lat: 42.9236, lon: 143.1966 };
+  let loc = store.get('dash.loc', DEFAULT_LOC);
+  if (!loc.nameJa) {
+    const nm = loc.name || '帯広';
+    loc = { nameJa: nm, nameEn: nm === '帯広' ? 'Obihiro' : nm === '現在地' ? 'Current location' : nm, lat: loc.lat, lon: loc.lon };
+  }
+  const locName = () => lang === 'ja' ? (loc.nameJa || loc.nameEn) : (loc.nameEn || loc.nameJa);
+  let wdata = null, wstatus = 'loading', lastOk = 0;
+  let alertState = { status: 'loading' };
+  let alertToken = 0;
+
+  const PIN = '<span class="ico">' + ic('pin') + '</span>';
+  const deg = v => (Math.round(v) + '°').replace('-', '−');
+  const isDayHour = hr => hr >= 6 && hr < 18;
+  const hhmm = iso => iso ? iso.slice(11, 16) : '--:--';
+  const hourLabel = hr => lang === 'ja' ? `${hr}時` : `${hr % 12 || 12}${hr < 12 ? 'am' : 'pm'}`;
+  const stampText = () => { if (!lastOk) return ''; const d = new Date(lastOk); return `${t('w.updated')} ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+
+  function hourIndex(){
+    const base = wdata.current.time.slice(0, 13);
+    const i = wdata.hourly.time.findIndex(x => x.slice(0, 13) >= base);
+    return i < 0 ? 0 : i;
+  }
+  function hourItems(count, step){
+    const hr = wdata.hourly, idx = hourIndex();
+    let out = '';
+    for (let i = 0; i < count; i++) {
+      const k = idx + i * step;
+      if (k >= hr.time.length) break;
+      const hour = parseInt(hr.time[k].slice(11, 13), 10);
+      const { k: kind } = wcond(hr.weather_code[k], isDayHour(hour));
+      const pr = hr.precipitation_probability[k];
+      out += `<div class="it" style="--k:${i}"><span class="t">${i === 0 ? t('w.now') : hourLabel(hour)}</span><span class="e">${wicon(kind, false)}</span><span class="v">${deg(hr.temperature_2m[k])}</span><span class="p">${pr > 0 ? pr + '%' : ''}</span></div>`;
+    }
+    return out;
+  }
+  function alertBadge(){
+    if (alertState.status !== 'ok' || !alertState.items.length) return '';
+    const worst = Math.max(...alertState.items.map(i => i.level));
+    return `<span class="badge${worst >= 2 ? ' red' : ''}">${t('al.b' + worst)}</span>`;
+  }
+
+  function renderHomeWeather(){
+    const el = $('hWeather');
+    if (!wdata) {
+      el.innerHTML = `<div class="w-top"><span class="loc-ro">${PIN}<span>${esc(locName())}</span></span></div><div class="msg">${wstatus === 'error' ? esc(t('w.errHome')) : esc(t('w.loading'))}</div>`;
+      return;
+    }
+    const cur = wdata.current, d = wdata.daily;
+    const cd = wcond(cur.weather_code, cur.is_day === 1);
+    el.innerHTML = `
+      <div class="w-top"><span class="loc-ro">${PIN}<span>${esc(locName())}</span></span>${alertBadge()}</div>
+      <div class="w-now">
+        <div class="w-temp" data-count="${cur.temperature_2m}" data-fmt="deg" data-key="ht">${deg(cur.temperature_2m)}</div>
+        <div class="w-side">
+          <div class="w-desc">${wicon(cd.k, true)}<span>${t('c.' + cd.c)}</span></div>
+          <div class="w-sub">${t('w.high')} ${deg(d.temperature_2m_max[0])}　${t('w.low')} ${deg(d.temperature_2m_min[0])}</div>
+          <div class="w-sub w-feel">${t('w.feels')} ${deg(cur.apparent_temperature)}</div>
+        </div>
+      </div>
+      <div class="strip">${hourItems(6, 1)}</div>`;
+    runCounts(el);
+  }
+
+  function moonInfo(d){
+    const SYN = 29.530588853, ref = Date.UTC(2000, 0, 6, 18, 14);
+    let age = ((d.getTime() - ref) / 86400000) % SYN; if (age < 0) age += SYN;
+    const phase = age / SYN, illum = (1 - Math.cos(2 * Math.PI * phase)) / 2;
+    return { age, phase, illum, idx: Math.floor(phase * 8 + .5) % 8 };
+  }
+  function moonSvg(ph){
+    const r = 40, cx = 50, cy = 50, k = Math.cos(2 * Math.PI * ph), rx = Math.abs(k) * r, waxing = ph < .5;
+    const limb = waxing ? 1 : 0, term = waxing ? (k > 0 ? 0 : 1) : (k > 0 ? 1 : 0);
+    const lit = (ph < .02 || ph > .98) ? '' : `<path class="moon-lit" d="M${cx} ${cy - r}A${r} ${r} 0 0 ${limb} ${cx} ${cy + r}A${rx.toFixed(2)} ${r} 0 0 ${term} ${cx} ${cy - r}Z"/>`;
+    return `<svg class="moon" viewBox="0 0 100 100" aria-hidden="true"><circle class="moon-dark" cx="50" cy="50" r="40"/>${lit}</svg>`;
+  }
+  let sunPage = 0, lastNight = null;
+  function placeSunPage(smooth){
+    const pg = $('sunPager'); if (!pg || !pg.clientHeight) return;
+    const top = sunPage * pg.clientHeight;
+    if (pg.scrollTo) pg.scrollTo({ top, behavior: smooth && !reduce ? 'smooth' : 'auto' }); else pg.scrollTop = top;
+  }
+  function setupSunPager(night){
+    const pg = $('sunPager'); if (!pg) return;
+    if (lastNight === null || lastNight !== night) { sunPage = night ? 1 : 0; lastNight = night; }
+    const dots = [...$('tSun').querySelectorAll('.pdots button')];
+    const mark = () => dots.forEach((b, i) => b.setAttribute('aria-current', String(i === sunPage)));
+    mark();
+    requestAnimationFrame(() => placeSunPage(false));
+    let tm = 0;
+    pg.addEventListener('scroll', () => { clearTimeout(tm); tm = setTimeout(() => { const p = Math.round(pg.scrollTop / (pg.clientHeight || 1)); if (p !== sunPage) { sunPage = p; mark(); } }, 80); }, { passive: true });
+    dots.forEach((b, i) => b.addEventListener('click', () => { sunPage = i; mark(); placeSunPage(true); }));
+  }
+  const dewPoint = (tc, rh) => { const a = 17.62, b = 243.12, g = Math.log(Math.max(rh, 1) / 100) + a * tc / (b + tc); return b * g / (a - g); };
+  const uvLevel = v => v < 3 ? 0 : v < 6 ? 1 : v < 8 ? 2 : v < 11 ? 3 : 4;
+
+  function renderWeatherView(){
+    const hero = $('wHero'), hourly = $('wHourly'), week = $('wWeek');
+    const head = `<div class="row between"><button class="loc" id="locBtn" type="button" aria-label="${esc(t('w.changeLoc'))}">${PIN}<span>${esc(locName())}</span></button><span class="stamp">${esc(stampText())}</span></div>`;
+    if (!wdata) {
+      hero.innerHTML = head + (wstatus === 'error'
+        ? `<div class="msg"><div>${t('w.err')}</div><button class="pill primary" id="retry" type="button">${esc(t('w.retry'))}</button></div>`
+        : `<div class="msg">${esc(t('w.loading'))}</div>`);
+      hourly.innerHTML = `<span class="title">${esc(t('w.hourly'))}</span>`;
+      week.innerHTML = `<span class="title">${esc(t('w.weekly'))}</span>`;
+      for (const id of ['tSun', 'tUv', 'tHum', 'tPres']) $(id).innerHTML = '';
+      renderAlerts();
+      return;
+    }
+    const cur = wdata.current, d = wdata.daily;
+    const cd = wcond(cur.weather_code, cur.is_day === 1);
+    hero.innerHTML = head + `
+      <div class="h-main">
+        <div class="w-temp" data-count="${cur.temperature_2m}" data-fmt="deg" data-key="wt">${deg(cur.temperature_2m)}</div>
+        <div class="w-side">
+          <div class="w-desc">${wicon(cd.k, true)}<span>${t('c.' + cd.c)}</span></div>
+          <div class="w-sub">${t('w.high')} ${deg(d.temperature_2m_max[0])}　${t('w.low')} ${deg(d.temperature_2m_min[0])}</div>
+          <div class="w-sub">${t('w.feels')} ${deg(cur.apparent_temperature)}</div>
+        </div>
+      </div>
+      <div class="hero-foot"><span>${t('w.pop')} ${d.precipitation_probability_max[0] ?? 0}%</span><span>${t('w.wind')} ${Math.round(cur.wind_speed_10m)} m/s</span></div>`;
+    runCounts(hero);
+
+    hourly.innerHTML = `<span class="title">${esc(t('w.hourly'))}</span><div class="hr">${hourItems(12, 1)}</div>`;
+
+    const mins = d.temperature_2m_min.slice(0, 7), maxs = d.temperature_2m_max.slice(0, 7);
+    const gmin = Math.min(...mins), gmax = Math.max(...maxs), span = Math.max(gmax - gmin, 1);
+    let rows = '';
+    for (let i = 0; i < d.time.length && i < 7; i++) {
+      const { k: kind } = wcond(d.weather_code[i], true);
+      const wd = new Date(d.time[i] + 'T00:00:00').getDay();
+      const day = i === 0 ? t('w.today') : i === 1 ? t('w.tomorrow') : (lang === 'ja' ? WDJ[wd] + '曜' : WDS[wd]);
+      const pr = d.precipitation_probability_max[i];
+      const left = (mins[i] - gmin) / span * 100, width = Math.max((maxs[i] - mins[i]) / span * 100, 4);
+      rows += `<div class="wk-row" style="--k:${i}"><span class="wk-d">${day}</span><span class="wk-e">${wicon(kind, false).replace('class="wi ', 'style="font-size:1.6rem" class="wi ')}</span><span class="wk-p">${pr > 0 ? pr + '%' : ''}</span><div class="wk-r"><span class="lo">${deg(mins[i])}</span><div class="track"><i style="--k:${i};left:${left}%;width:${width}%"></i></div><span class="hi">${deg(maxs[i])}</span></div></div>`;
+    }
+    week.innerHTML = `<span class="title">${esc(t('w.weekly'))}</span><div class="wk">${rows}</div>`;
+
+    // 日の出・日の入り(太陽が弧に沿って現在位置まで進む)
+    const sr = d.sunrise[0], ss = d.sunset[0];
+    const p = (new Date(cur.time).getTime() - new Date(sr).getTime()) / (new Date(ss).getTime() - new Date(sr).getTime());
+    let sunDot = '';
+    if (p >= 0 && p <= 1) {
+      const th = Math.PI * (1 - p), x = 100 + 84 * Math.cos(th), y = 96 - 84 * Math.sin(th);
+      const mv = reduce ? '' : `<animateMotion dur="1.8s" fill="freeze" calcMode="spline" keyTimes="0;1" keySplines=".2 .8 .2 1" path="M16 96 A84 84 0 0 1 ${x.toFixed(1)} ${y.toFixed(1)}"/>`;
+      const pos = reduce ? ` transform="translate(${x.toFixed(1)} ${y.toFixed(1)})"` : '';
+      sunDot = `<g${pos}><circle class="sun-halo" r="14"/><circle class="sun-dot" r="7"/>${mv}</g>`;
+    }
+    const nowT = new Date(cur.time).getTime();
+    const night = nowT < new Date(sr).getTime() || nowT > new Date(ss).getTime();
+    const mi = moonInfo(new Date());
+    $('tSun').innerHTML = `<div class="pager" id="sunPager">
+        <section class="page"><span class="title">${esc(t('w.sun'))}</span>
+          <svg class="sun-svg" viewBox="0 0 200 110" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><line class="base" x1="6" y1="96" x2="194" y2="96"/><path class="arc" d="M16 96A84 84 0 0 1 184 96"/>${sunDot}</svg>
+          <div class="sun-times"><div><span>${t('w.sunrise')}</span>${hhmm(sr)}</div><div><span>${t('w.sunset')}</span>${hhmm(ss)}</div></div></section>
+        <section class="page"><span class="title">${esc(t('w.moon'))}</span>
+          <div class="moon-body">${moonSvg(mi.phase)}<div class="moon-info"><div class="tl-v">${mi.age.toFixed(1)}<small>${esc(t('w.moonDays'))}</small></div><div class="moon-name">${esc(t('mp.' + mi.idx))}</div><div class="tl-s">${esc(t('w.illum'))} ${Math.round(mi.illum * 100)}%</div></div></div></section>
+      </div>
+      <div class="pdots"><button type="button" aria-label="${esc(t('w.sun'))}"></button><button type="button" aria-label="${esc(t('w.moon'))}"></button></div>`;
+    setupSunPager(night);
+
+    // 紫外線(LEDメーター)
+    const idx = hourIndex();
+    const uvNow = wdata.hourly.uv_index ? wdata.hourly.uv_index[idx] : null;
+    const uvMax = d.uv_index_max ? d.uv_index_max[0] : null;
+    if (uvNow == null) {
+      $('tUv').innerHTML = `<span class="title">${esc(t('w.uv'))}</span><div class="tl-s">${t('w.nodata')}</div>`;
+    } else {
+      const lit = Math.min(12, Math.round(uvNow));
+      const segs = Array.from({ length: 12 }, (_, i) => `<i class="${i < lit ? 'on' : ''}${i >= 8 ? ' hot' : ''}" style="--k:${i}"></i>`).join('');
+      $('tUv').innerHTML = `<div class="row between"><span class="title">${esc(t('w.uv'))}</span><span class="tl-s">${t('w.uvmax')} ${uvMax == null ? '--' : Math.round(uvMax * 10) / 10}</span></div>
+        <div class="uv-main"><div class="tl-v" data-count="${uvNow}" data-fmt="dec1" data-key="uv">${(Math.round(uvNow * 10) / 10).toFixed(1)}</div><span class="uv-lv">${t('uv.' + uvLevel(uvNow))}</span></div>
+        <div class="meter" aria-hidden="true">${segs}</div>`;
+    }
+
+    // 湿度(ダイヤル)
+    const rh = cur.relative_humidity_2m, C = 2 * Math.PI * 34;
+    $('tHum').innerHTML = `<span class="title">${esc(t('w.hum'))}</span>
+      <div class="dial-wrap">
+        <div class="dial"><svg viewBox="0 0 84 84" aria-hidden="true"><circle class="dial-track" cx="42" cy="42" r="34"/><circle class="dial-fill" cx="42" cy="42" r="34" style="--len:${C.toFixed(1)};--to:${(C * (1 - Math.min(rh, 100) / 100)).toFixed(1)}"/></svg>
+          <div class="dial-v"><span data-count="${rh}" data-fmt="int" data-key="rh">${Math.round(rh)}</span><small>%</small></div></div>
+        <div class="dial-side"><span class="tl-s">${t('w.dew')}</span><span class="tl-s">${deg(dewPoint(cur.temperature_2m, rh))}</span></div>
+      </div>`;
+
+    // 気圧(針のメーター)
+    const pr = cur.pressure_msl;
+    const ang = -80 + Math.max(0, Math.min((pr - 980) / 60, 1)) * 160;
+    const ticks = [-80, -60, -40, -20, 0, 20, 40, 60, 80].map(a => `<line class="pg-tick" x1="60" y1="12" x2="60" y2="${a % 40 === 0 ? 21 : 17}" transform="rotate(${a} 60 62)"/>`).join('');
+    $('tPres').innerHTML = `<span class="title">${esc(t('w.pres'))}</span>
+      <div class="pg-row">
+        <svg class="pg" viewBox="0 0 120 68" aria-hidden="true"><path class="pg-arc" d="M12 62A48 48 0 0 1 108 62"/>${ticks}<g class="pg-needle" style="--a:${ang.toFixed(1)}deg"><line x1="60" y1="62" x2="60" y2="24"/></g><circle class="pg-hub" cx="60" cy="62" r="5"/></svg>
+        <div class="pg-side"><div class="tl-v"><span data-count="${pr}" data-fmt="int" data-key="pr">${Math.round(pr)}</span><small>hPa</small></div><span class="tl-s">${t(pr < 1009 ? 'w.pLow' : pr > 1022 ? 'w.pHigh' : 'w.pMid')}</span></div>
+      </div>`;
+    runCounts($('tUv')); runCounts($('tHum')); runCounts($('tPres'));
+    renderAlerts();
+  }
+
+  function renderAlerts(){
+    const el = $('wAlert'), a = alertState;
+    const scope = a.office ? esc(t('al.scope', lang === 'ja' ? a.office.ja : a.office.en)) : '';
+    let body = '';
+    if (a.status === 'loading') body = `<div class="al-ok">${esc(t('al.checking'))}</div>`;
+    else if (a.status === 'unsupported') body = `<div class="al-ok">${esc(t('al.unsup'))}</div>`;
+    else if (a.status === 'error') body = `<div class="al-ok">${esc(t('al.err'))}</div>`;
+    else if (a.status === 'none') body = `<div class="al-ok"><span class="ico">${CHK}</span>${esc(t('al.none'))}</div>`;
+    else {
+      const chips = a.items.map((i, n) => `<span class="chip${i.level === 3 ? ' s' : i.level === 2 ? ' w' : ''}" style="animation-delay:${n * 60}ms">${esc(lang === 'ja' ? i.ja : i.en)}</span>`).join('');
+      body = (chips ? `<div class="chips">${chips}</div>` : '') + (lang === 'ja' && a.text ? `<p class="al-text">${esc(a.text)}</p>` : '');
+    }
+    el.innerHTML = `<div class="row between"><span class="title">${esc(t('w.alerts'))}</span><span class="stamp plain">${scope}</span></div><div class="al-body">${body}</div>`;
+    renderHomeWeather();
+  }
+
+  // 気象庁の府県予報区(代表地点に最も近い区域を使う)
+  const OFFICES = [
+    ['011000','宗谷地方','Soya',45.42,141.68],['012000','上川・留萌地方','Kamikawa & Rumoi',43.77,142.36],['013000','網走・北見・紋別地方','Abashiri, Kitami & Monbetsu',44.02,144.27],
+    ['014030','十勝地方','Tokachi',42.92,143.20],['014100','釧路・根室地方','Kushiro & Nemuro',42.98,144.38],['015000','胆振・日高地方','Iburi & Hidaka',42.32,140.97],
+    ['016000','石狩・空知・後志地方','Ishikari, Sorachi & Shiribeshi',43.06,141.35],['017000','渡島・檜山地方','Oshima & Hiyama',41.77,140.73],
+    ['020000','青森県','Aomori',40.82,140.74],['030000','岩手県','Iwate',39.70,141.15],['040000','宮城県','Miyagi',38.27,140.87],['050000','秋田県','Akita',39.72,140.10],
+    ['060000','山形県','Yamagata',38.24,140.36],['070000','福島県','Fukushima',37.76,140.47],['080000','茨城県','Ibaraki',36.34,140.45],['090000','栃木県','Tochigi',36.57,139.88],
+    ['100000','群馬県','Gunma',36.39,139.06],['110000','埼玉県','Saitama',35.86,139.65],['120000','千葉県','Chiba',35.61,140.12],['130000','東京都','Tokyo',35.69,139.69],
+    ['140000','神奈川県','Kanagawa',35.45,139.64],['150000','新潟県','Niigata',37.90,139.02],['160000','富山県','Toyama',36.70,137.21],['170000','石川県','Ishikawa',36.59,136.63],
+    ['180000','福井県','Fukui',36.07,136.22],['190000','山梨県','Yamanashi',35.66,138.57],['200000','長野県','Nagano',36.65,138.18],['210000','岐阜県','Gifu',35.39,136.72],
+    ['220000','静岡県','Shizuoka',34.98,138.38],['230000','愛知県','Aichi',35.18,136.91],['240000','三重県','Mie',34.73,136.51],['250000','滋賀県','Shiga',35.00,135.87],
+    ['260000','京都府','Kyoto',35.02,135.76],['270000','大阪府','Osaka',34.69,135.52],['280000','兵庫県','Hyogo',34.69,135.18],['290000','奈良県','Nara',34.69,135.83],
+    ['300000','和歌山県','Wakayama',34.23,135.17],['310000','鳥取県','Tottori',35.50,134.24],['320000','島根県','Shimane',35.47,133.05],['330000','岡山県','Okayama',34.66,133.93],
+    ['340000','広島県','Hiroshima',34.40,132.46],['350000','山口県','Yamaguchi',34.19,131.47],['360000','徳島県','Tokushima',34.07,134.56],['370000','香川県','Kagawa',34.34,134.04],
+    ['380000','愛媛県','Ehime',33.84,132.77],['390000','高知県','Kochi',33.56,133.53],['400000','福岡県','Fukuoka',33.61,130.42],['410000','佐賀県','Saga',33.25,130.30],
+    ['420000','長崎県','Nagasaki',32.74,129.87],['430000','熊本県','Kumamoto',32.79,130.74],['440000','大分県','Oita',33.24,131.61],['450000','宮崎県','Miyazaki',31.91,131.42],
+    ['460100','鹿児島県','Kagoshima',31.56,130.56],['460040','奄美地方','Amami',28.38,129.49],['471000','沖縄本島地方','Okinawa Main Island',26.21,127.68],
+    ['472000','大東島地方','Daito Islands',25.85,131.23],['473000','宮古島地方','Miyako Island',24.80,125.28],['474000','八重山地方','Yaeyama',24.34,124.16]
+  ];
+  const WARN = {
+    '32':['暴風雪特別警報','Emergency blizzard warning',3],'33':['大雨特別警報','Emergency heavy rain warning',3],'35':['暴風特別警報','Emergency storm warning',3],'36':['大雪特別警報','Emergency heavy snow warning',3],'37':['波浪特別警報','Emergency high wave warning',3],'38':['高潮特別警報','Emergency storm surge warning',3],
+    '02':['暴風雪警報','Blizzard warning',2],'03':['大雨警報','Heavy rain warning',2],'04':['洪水警報','Flood warning',2],'05':['暴風警報','Storm warning',2],'06':['大雪警報','Heavy snow warning',2],'07':['波浪警報','High wave warning',2],'08':['高潮警報','Storm surge warning',2],
+    '10':['大雨注意報','Heavy rain advisory',1],'12':['大雪注意報','Heavy snow advisory',1],'13':['風雪注意報','Wind & snow advisory',1],'14':['雷注意報','Thunder advisory',1],'15':['強風注意報','Strong wind advisory',1],'16':['波浪注意報','High wave advisory',1],'17':['融雪注意報','Snowmelt advisory',1],
+    '18':['洪水注意報','Flood advisory',1],'19':['高潮注意報','Storm surge advisory',1],'20':['濃霧注意報','Dense fog advisory',1],'21':['乾燥注意報','Dry air advisory',1],'22':['なだれ注意報','Avalanche advisory',1],'23':['低温注意報','Low temperature advisory',1],
+    '24':['霜注意報','Frost advisory',1],'25':['着氷注意報','Icing advisory',1],'26':['着雪注意報','Snow accretion advisory',1],'27':['その他の注意報','Other advisory',1]
+  };
+  function hav(a, b, c, d){
+    const R = 6371, r = Math.PI / 180, dl = (c - a) * r, dn = (d - b) * r;
+    const x = Math.sin(dl / 2) ** 2 + Math.cos(a * r) * Math.cos(c * r) * Math.sin(dn / 2) ** 2;
+    return 2 * R * Math.asin(Math.sqrt(x));
+  }
+  function nearestOffice(lat, lon){
+    let best = null, bd = Infinity;
+    for (const o of OFFICES) { const dd = hav(lat, lon, o[3], o[4]); if (dd < bd) { bd = dd; best = o; } }
+    return bd <= 300 ? best : null;
+  }
+  async function loadAlerts(){
+    const token = ++alertToken;
+    const o = nearestOffice(loc.lat, loc.lon);
+    if (!o) { alertState = { status: 'unsupported' }; renderAlerts(); return; }
+    const office = { ja: o[1], en: o[2] };
+    alertState = { status: 'loading', office }; renderAlerts();
+    try {
+      const r = await fetch(`https://www.jma.go.jp/bosai/warning/data/warning/${o[0]}.json`);
+      if (!r.ok) throw new Error(r.status);
+      const j = await r.json();
+      if (token !== alertToken) return;
+      const found = new Map();
+      for (const ty of (j.areaTypes || [])) for (const a of (ty.areas || [])) for (const w of (a.warnings || [])) {
+        if (!w || w.status === '解除' || !WARN[w.code]) continue;
+        found.set(w.code, { ja: WARN[w.code][0], en: WARN[w.code][1], level: WARN[w.code][2] });
+      }
+      const items = [...found.values()].sort((x, y) => y.level - x.level);
+      const text = (j.headlineText || '').trim();
+      alertState = { status: items.length || text ? 'ok' : 'none', office, items, text };
+    } catch {
+      if (token !== alertToken) return;
+      alertState = { status: 'error', office };
+    }
+    renderAlerts();
+  }
+
+  async function loadWeather(){
+    if (!wdata) { wstatus = 'loading'; renderWeatherView(); renderHomeWeather(); }
+    const url = 'https://api.open-meteo.com/v1/forecast'
+      + `?latitude=${loc.lat}&longitude=${loc.lon}`
+      + '&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,pressure_msl,wind_speed_10m,is_day'
+      + '&hourly=temperature_2m,weather_code,precipitation_probability,uv_index'
+      + '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset,uv_index_max'
+      + '&wind_speed_unit=ms&timezone=auto&forecast_days=7';
+    try {
+      const r = await fetch(url);
+      if (!r.ok) throw new Error(r.status);
+      wdata = await r.json(); wstatus = 'ok'; lastOk = Date.now();
+    } catch {
+      if (!wdata) wstatus = 'error';
+    }
+    renderWeatherView(); renderHomeWeather();
+  }
+  const refreshAll = () => { loadWeather(); loadAlerts(); };
+
+  const locSheet = $('locSheet'), locMsg = $('locMsg');
+  const openLoc = () => { locMsg.textContent = ''; showOverlay(locSheet); setTimeout(() => $('locInput').focus(), 80); };
+  const closeLoc = () => { $('locInput').blur(); hideOverlay(locSheet); };
+  $('v-weather').addEventListener('click', e => {
+    if (e.target.closest('#locBtn')) openLoc();
+    else if (e.target.closest('#retry')) loadWeather();
+  });
+  $('locClose').addEventListener('click', closeLoc);
+  function applyLoc(l){ loc = l; store.set('dash.loc', loc); wdata = null; lastOk = 0; closeLoc(); refreshAll(); }
+  $('locForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    const q = $('locInput').value.trim();
+    if (!q) return;
+    locMsg.textContent = t('w.searching');
+    try {
+      const base = 'https://geocoding-api.open-meteo.com/v1/search?count=1&format=json&name=' + encodeURIComponent(q);
+      const [rj, re] = await Promise.all([fetch(base + '&language=ja'), fetch(base + '&language=en').catch(() => null)]);
+      const j = await rj.json();
+      const hit = j.results && j.results[0];
+      if (!hit) { locMsg.textContent = t('w.notFound'); return; }
+      let nameEn = hit.name;
+      try { const je = re && await re.json(); if (je && je.results && je.results[0]) nameEn = je.results[0].name; } catch {}
+      $('locInput').value = '';
+      applyLoc({ nameJa: hit.name, nameEn, lat: hit.latitude, lon: hit.longitude });
+    } catch { locMsg.textContent = t('w.searchErr'); }
+  });
+  $('geoBtn').addEventListener('click', () => {
+    if (!navigator.geolocation) { locMsg.textContent = t('w.geoNo'); return; }
+    locMsg.textContent = t('w.geoing');
+    navigator.geolocation.getCurrentPosition(
+      p => applyLoc({ nameJa: '現在地', nameEn: 'Current location', lat: p.coords.latitude, lon: p.coords.longitude }),
+      () => { locMsg.textContent = t('w.geoErr'); },
+      { timeout: 10000, maximumAge: 600000 }
+    );
+  });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - lastOk > 10 * 60 * 1000) refreshAll(); });
+
+  /* ================= ToDo ================= */
+  let todos = store.get('dash.todos.v2', null);
+  if (!Array.isArray(todos)) {
+    const old = store.get('dash.todos', []);
+    todos = (Array.isArray(old) ? old : []).map(x => ({ id: x.id, text: x.text, memo: '', label: '', date: '', time: '', pri: 0, done: !!x.done, created: Date.now(), doneAt: x.done ? Date.now() : 0 }));
+  }
+  let filter = 'open';
+  let sortMode = store.get('dash.sort', 'due');
+  const saveTodos = () => store.set('dash.todos.v2', todos);
+  const saveLabels = () => store.set('dash.labels', labels);
+  const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  const today = () => ymd(new Date());
+  const nowHM = () => { const n = new Date(); return pad(n.getHours()) + ':' + pad(n.getMinutes()); };
+  function isOverdue(x){
+    if (x.done || !x.date) return false;
+    const td = today();
+    if (x.date < td) return true;
+    return x.date === td && !!x.time && x.time < nowHM();
+  }
+  const dueKey = x => x.date ? x.date + 'T' + (x.time || '99:99') : '9999';
+  function cmp(a, b){
+    if (sortMode === 'new') return b.created - a.created;
+    if (sortMode === 'pri') return (b.pri - a.pri) || dueKey(a).localeCompare(dueKey(b)) || (a.created - b.created);
+    return dueKey(a).localeCompare(dueKey(b)) || (b.pri - a.pri) || (a.created - b.created);
+  }
+  function inFilter(x, f = filter){
+    if (f === 'all') return true;
+    if (f === 'open') return !x.done;
+    if (f === 'today') return !x.done && x.date === today();
+    if (f === 'overdue') return isOverdue(x);
+    if (f === 'done') return x.done;
+    if (f.startsWith('label:')) return !x.done && x.label === f.slice(6);
+    return true;
+  }
+  function visible(){
+    const list = todos.filter(x => inFilter(x));
+    if (filter === 'done') return list.sort((a, b) => b.doneAt - a.doneAt);
+    if (filter === 'all') return [...list.filter(x => !x.done).sort(cmp), ...list.filter(x => x.done).sort((a, b) => b.doneAt - a.doneAt)];
+    return list.sort(cmp);
+  }
+
+  const ICON = Object.fromEntries(['open', 'all', 'overdue', 'done'].map(k => [k, '<span class="ic">' + ic(k) + '</span>']));
+  ICON.today = '<span class="ic">' + ic('calendar') + '</span>';
+  const FILTER_KEYS = ['open', 'today', 'overdue', 'done', 'all'];
+  const countFor = key => key === 'all' ? todos.length : todos.filter(x => inFilter(x, key)).length;
+  const clearNav = nav => [...nav.children].forEach(c => { if (!c.classList.contains('glass-ind')) c.remove(); });
+
+  function renderNav(){
+    const nav = $('tfNav'); clearNav(nav);
+    for (const key of FILTER_KEYS) {
+      const b = h('button', { class: 'tf-item' + (filter === key ? ' active' : ''), type: 'button', onclick: () => { filter = key; renderTodoView(true); } });
+      b.innerHTML = ICON[key];
+      b.append(h('span', { class: 'nm', text: t('td.' + key) }), h('span', { class: 'n', 'data-count': countFor(key), 'data-key': 'nav-' + key, 'data-fmt': 'int', text: String(countFor(key)) }));
+      nav.append(b);
+    }
+    const plus = h('button', { type: 'button', 'aria-label': t('td.addLabel'), onclick: openLabelSheet });
+    plus.innerHTML = '<span class="ico">' + ic('plus') + '</span>';
+    nav.append(h('div', { class: 'tf-sep' }, h('span', { text: t('td.labels') }), plus));
+    for (const l of labels) {
+      const key = 'label:' + l.id;
+      const b = h('button', { class: 'tf-item' + (filter === key ? ' active' : ''), type: 'button', onclick: () => { filter = key; renderTodoView(true); } });
+      const dot = h('i', { class: 'dot' }); dot.style.background = l.color;
+      b.append(dot, h('span', { class: 'nm', text: lname(l) }), h('span', { class: 'n', 'data-count': todos.filter(x => !x.done && x.label === l.id).length, 'data-key': 'nav-l-' + l.id, 'data-fmt': 'int', text: String(todos.filter(x => !x.done && x.label === l.id).length) }));
+      let armed = 0;
+      const del = h('button', { class: 'lbl-del', type: 'button', 'aria-label': t('td.delLbl', lname(l)), text: '×' });
+      del.addEventListener('click', () => {
+        if (!armed) { armed = 1; del.classList.add('armed'); del.textContent = t('td.delArm'); setTimeout(() => { armed = 0; del.classList.remove('armed'); del.textContent = '×'; }, 2500); return; }
+        labels = labels.filter(x => x.id !== l.id);
+        todos.forEach(x => { if (x.label === l.id) x.label = ''; });
+        if (comp.label === l.id) comp.label = '';
+        if (filter === key) filter = 'open';
+        saveLabels(); saveTodos(); renderTodoView(true);
+      });
+      nav.append(h('div', { class: 'tf-lbl' }, b, del));
+    }
+    runCounts(nav);
+  }
+
+  const CHECK = CHK;
+  function renderList(){
+    const ul = $('tlist'); ul.textContent = '';
+    const list = visible();
+    if (!list.length) ul.append(h('li', { class: 'empty', style: 'display:block;border:0', text: filter === 'done' ? t('td.emptyDone') : t('td.empty') }));
+    list.forEach((x, i) => {
+      const li = h('li', { class: x.done ? 'done' : '', style: `--k:${Math.min(i, 12)}` });
+      const chk = h('button', { class: 'chk', type: 'button', role: 'checkbox', 'aria-checked': String(x.done),
+        onclick: () => {
+          li.classList.add('out');
+          setTimeout(() => { x.done = !x.done; x.doneAt = x.done ? Date.now() : 0; saveTodos(); renderTodoView(true); }, reduce ? 0 : 230);
+        } });
+      chk.innerHTML = CHECK;
+      const meta = h('div', { class: 't-meta' });
+      const lb = labelOf(x.label);
+      if (lb) { const dot = h('i'); dot.style.background = lb.color; meta.append(h('span', { class: 'lb' }, dot, lname(lb))); }
+      if (x.date) meta.append(h('span', { class: isOverdue(x) ? 'due-over' : '', text: dueStr(x.date, x.time) }));
+      if (x.pri) meta.append(starsEl(x.pri));
+      const body = h('div', { class: 't-body', role: 'button', tabindex: '0', onclick: () => openEditor(x.id), onkeydown: e => { if (e.key === 'Enter') openEditor(x.id); } },
+        h('div', { class: 't-title', text: x.text }),
+        x.memo ? h('div', { class: 't-memo', text: x.memo }) : null,
+        meta.childNodes.length ? meta : null);
+      li.append(chk, body);
+      ul.append(li);
+    });
+    const lbF = filter.startsWith('label:') ? labelOf(filter.slice(6)) : null;
+    $('tmTitle').textContent = lbF ? lname(lbF) : t('td.' + filter);
+    $('tmCount').textContent = t('td.count', list.length);
+    $('clearDone').hidden = !(filter === 'done' && list.length);
+  }
+
+  function renderTodoView(animate){
+    renderNav(); renderList();
+    if (filter.startsWith('label:') && labelOf(filter.slice(6))) comp.label = filter.slice(6);
+    if (!labelOf(comp.label)) comp.label = '';
+    refreshFields();
+    document.querySelectorAll('#sortSeg button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.sort === sortMode)));
+    placeGlass(glassTf, !!animate); placeGlass(glassSort, !!animate);
+    renderHomeTodo();
+  }
+
+  // ホームのToDo(閲覧のみ)
+  function renderHomeTodo(){
+    const el = $('hTodo');
+    const open = todos.filter(x => !x.done).sort((a, b) => dueKey(a).localeCompare(dueKey(b)) || (b.pri - a.pri) || (a.created - b.created));
+    el.textContent = '';
+    const over = open.filter(isOverdue).length;
+    el.append(h('div', { class: 'td-mini-head' }, h('h2', { text: 'ToDo' }), h('span', { class: 'count', text: open.length ? t('td.remain', open.length, over) : '' })));
+    const ul = h('ul', { class: 'mini-list' });
+    if (!open.length) ul.append(h('li', { class: 'empty', style: 'display:block;border:0', text: todos.length ? t('td.homeAllDone') : t('td.homeEmpty') }));
+    open.slice(0, 9).forEach((x, i) => {
+      const lb = labelOf(x.label);
+      const dot = h('i', { class: 'dot' }); if (lb) dot.style.background = lb.color;
+      const meta = h('div', { class: 'mi-meta' });
+      if (lb) meta.append(h('span', { text: lname(lb) }));
+      if (x.date) meta.append(h('span', { class: isOverdue(x) ? 'due-over' : '', text: dueStr(x.date, x.time) }));
+      if (x.pri) meta.append(starsEl(x.pri));
+      ul.append(h('li', { style: `--k:${i}` }, dot, h('div', { class: 'mi-body' }, h('div', { class: 'mi-title', text: x.text }), meta.childNodes.length ? meta : null)));
+    });
+    el.append(ul);
+  }
+
+  // 追加(ToDoタブのみ)
+  $('composer').addEventListener('submit', e => {
+    e.preventDefault();
+    const text = $('newTitle').value.trim();
+    if (!text) return;
+    todos.push({ id: uid(), text, memo: $('newMemo').value.trim(), label: comp.label, date: comp.date, time: comp.date ? comp.time : '', pri: comp.pri, done: false, created: Date.now(), doneAt: 0 });
+    $('newTitle').value = ''; $('newMemo').value = '';
+    comp.date = ''; comp.time = ''; comp.pri = 0;
+    if (filter === 'done') filter = 'open';
+    saveTodos(); renderTodoView(true);
+    $('tlist').scrollTop = 0; $('newTitle').focus();
+  });
+  document.querySelectorAll('#sortSeg button').forEach(b => b.addEventListener('click', () => { sortMode = b.dataset.sort; store.set('dash.sort', sortMode); renderTodoView(true); }));
+  $('clearDone').addEventListener('click', () => { todos = todos.filter(x => !x.done); saveTodos(); renderTodoView(true); });
+
+  // 編集
+  let editId = null;
+  const editor = $('editor');
+  function openEditor(id){
+    const x = todos.find(v => v.id === id); if (!x) return;
+    editId = id;
+    $('eTitle').value = x.text; $('eMemo').value = x.memo || '';
+    ed.date = x.date || ''; ed.time = x.time || ''; ed.label = labelOf(x.label) ? x.label : ''; ed.pri = x.pri || 0;
+    refreshFields();
+    showOverlay(editor); setTimeout(() => $('eTitle').focus(), 80);
+  }
+  const closeEditor = () => { closePop(); hideOverlay(editor, () => { editId = null; }); };
+  $('eCancel').addEventListener('click', closeEditor);
+  $('eSave').addEventListener('click', () => {
+    const x = todos.find(v => v.id === editId); if (!x) return closeEditor();
+    const text = $('eTitle').value.trim(); if (!text) { $('eTitle').focus(); return; }
+    x.text = text; x.memo = $('eMemo').value.trim(); x.date = ed.date; x.time = ed.date ? ed.time : '';
+    x.label = ed.label; x.pri = ed.pri;
+    saveTodos(); closeEditor(); renderTodoView(true);
+  });
+  $('eDel').addEventListener('click', () => { todos = todos.filter(v => v.id !== editId); saveTodos(); closeEditor(); renderTodoView(true); });
+
+  // ラベル追加
+  const labelSheet = $('labelSheet');
+  let newColor = LABEL_COLORS[5];
+  function openLabelSheet(){
+    $('lName').value = '';
+    const box = $('lColors'); box.textContent = '';
+    for (const c of LABEL_COLORS) {
+      const b = h('button', { type: 'button', 'aria-pressed': String(c === newColor), onclick: () => { newColor = c; [...box.children].forEach(y => y.setAttribute('aria-pressed', String(y === b))); } });
+      b.style.background = c; box.append(b);
+    }
+    showOverlay(labelSheet); setTimeout(() => $('lName').focus(), 80);
+  }
+  const closeLabelSheet = () => hideOverlay(labelSheet);
+  function saveLabel(){
+    const name = $('lName').value.trim(); if (!name) { $('lName').focus(); return; }
+    labels.push({ id: 'l' + uid(), name, color: newColor });
+    saveLabels(); closeLabelSheet(); renderTodoView(true);
+  }
+  $('lSave').addEventListener('click', saveLabel);
+  $('labelForm').addEventListener('submit', e => { e.preventDefault(); saveLabel(); });
+  $('lCancel').addEventListener('click', closeLabelSheet);
+
+  [[editor, closeEditor], [labelSheet, closeLabelSheet], [locSheet, closeLoc]].forEach(([el, fn]) => el.addEventListener('click', e => { if (e.target === el) fn(); }));
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Escape') return;
+    if (pop) { closePop(); return; }
+    if (!editor.hidden) closeEditor();
+    if (!labelSheet.hidden) closeLabelSheet();
+    if (!locSheet.hidden) closeLoc();
+  });
+
+  /* ================= 言語切替 ================= */
+  function rerenderAll(){
+    applyStaticLang();
+    renderWeatherView(); renderHomeWeather(); renderTodoView(false); refreshFields();
+    placeAllGlass(false);
+  }
+  $('langBtn').addEventListener('click', e => {
+    lang = lang === 'ja' ? 'en' : 'ja';
+    store.set('dash.lang', lang);
+    const b = e.currentTarget; b.classList.remove('spin'); void b.offsetWidth; b.classList.add('spin');
+    rerenderAll();
+    const m = document.querySelector('.main');
+    if (m.animate && !reduce) m.animate([{ opacity: .25, filter: 'blur(8px)' }, { opacity: 1, filter: 'blur(0)' }], { duration: 420, easing: 'cubic-bezier(.2,.8,.2,1)' });
+  });
+
+  /* ================= 起動 ================= */
+  applyStaticLang();
+  applyFmt(false);
+  renderWeatherView(); renderHomeWeather();
+  renderTodoView(false);
+  refreshAll();
+  setInterval(refreshAll, 15 * 60 * 1000);
+  setInterval(renderHomeTodo, 60 * 1000);
+  $('musicApp').addEventListener('click', () => {
+    let left = false, tm = 0;
+    const onLeave = () => { if (document.hidden) { left = true; clearTimeout(tm); cleanup(); } };
+    const cleanup = () => { document.removeEventListener('visibilitychange', onLeave); window.removeEventListener('pagehide', onLeave); };
+    document.addEventListener('visibilitychange', onLeave); window.addEventListener('pagehide', onLeave);
+    tm = setTimeout(() => { cleanup(); if (!left) location.href = 'https://music.apple.com/'; }, 1400);
+  });
+  go(VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'home');
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => placeAllGlass(false));
+})();
+</script>
+</body>
+</html>
